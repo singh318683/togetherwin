@@ -24,10 +24,17 @@ export function generateInviteCode(existing: Iterable<string> = []): string {
   return `WIN${String(Math.floor(Math.random() * 900) + 100)}`;
 }
 
-export function inviteShareText(groupName: string, code: string): string {
-  return `Join our ${groupName} on TogetherWin! Small daily health wins, together. Use invite code ${code}.`;
+export function inviteLink(code: string, origin?: string): string {
+  const base =
+    origin ??
+    (typeof window !== "undefined" ? window.location.origin : "https://togetherwin.app");
+  return `${base}/join?code=${normalizeInviteCode(code)}`;
 }
 
-export function whatsappShareUrl(groupName: string, code: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(inviteShareText(groupName, code))}`;
+export function inviteShareText(groupName: string, code: string, origin?: string): string {
+  return `Join our ${groupName} on TogetherWin! Small daily health wins, together. Use invite code ${code} or open ${inviteLink(code, origin)}.`;
+}
+
+export function whatsappShareUrl(groupName: string, code: string, origin?: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(inviteShareText(groupName, code, origin))}`;
 }

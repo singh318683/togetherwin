@@ -78,6 +78,7 @@ export interface Session {
 export interface AppState {
   session: Session | null;
   groups: Record<string, Group>;
+  memberships: Record<string, string>;
   demoOffsetMs: number;
   demoControlsOpen: boolean;
 }

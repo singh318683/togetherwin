@@ -1,0 +1,126 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+import { useApp } from "@/components/AppProvider";
+import { AVATARS } from "@/lib/constants";
+
+type SheetMode = "create" | "join";
+
+export function GroupSheet({
+  mode,
+  onClose,
+  onCreated,
+}: {
+  mode: SheetMode;
+  onClose: () => void;
+  onCreated?: () => void;
+}) {
+  const { createFamily, joinFamily, error, clearError, member } = useApp();
+  const [groupName, setGroupName] = useState("");
+  const [memberName, setMemberName] = useState(member?.name ?? "");
+  const [code, setCode] = useState("");
+  const [avatar, setAvatar] = useState(member?.avatar ?? AVATARS[0]);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    if (mode === "create") {
+      const created = await createFamily({ groupName, memberName, avatar });
+      setBusy(false);
+      if (created) {
+        onCreated?.();
+        onClose();
+      }
+      return;
+    }
+    const joined = await joinFamily({ code, memberName, avatar });
+    setBusy(false);
+    if (joined) onClose();
+  }
+
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <form
+        className="card sheet space-y-4 p-5"
+        onClick={(event) => event.stopPropagation()}
+        onSubmit={(event) => void onSubmit(event)}
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="text-2xl text-forest-deep">
+            {mode === "create" ? "Start a New Group" : "Join with Code"}
+          </h2>
+          <button type="button" className="text-sm font-bold text-muted" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        {mode === "create" && (
+          <label className="block text-sm font-bold">
+            Group name
+            <input
+              className="field mt-1"
+              value={groupName}
+              onChange={(event) => setGroupName(event.target.value)}
+              placeholder="Singh Family or College Friends"
+              required
+            />
+          </label>
+        )}
+        {mode === "join" && (
+          <label className="block text-sm font-bold">
+            Invite code
+            <input
+              className="field mt-1 uppercase tracking-[0.3em]"
+              value={code}
+              onChange={(event) => setCode(event.target.value.toUpperCase())}
+              maxLength={6}
+              placeholder="WIN482"
+              required
+            />
+          </label>
+        )}
+        <label className="block text-sm font-bold">
+          Your name
+          <input
+            className="field mt-1"
+            value={memberName}
+            onChange={(event) => setMemberName(event.target.value)}
+            placeholder="Priya"
+            required
+          />
+        </label>
+        <fieldset>
+          <legend className="text-sm font-bold">Avatar emoji</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {AVATARS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={`h-11 w-11 rounded-2xl text-xl ${
+                  avatar === item ? "bg-mint ring-2 ring-forest" : "bg-white"
+                }`}
+                onClick={() => setAvatar(item)}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        {error && <p className="text-sm font-bold text-coral-deep">{error}</p>}
+        <button className="btn-primary w-full" disabled={busy}>
+          {mode === "create" ? "Create group" : "Join group"}
+        </button>
+        <button
+          type="button"
+          className="w-full text-sm font-bold text-muted"
+          onClick={() => {
+            clearError();
+            onClose();
+          }}
+        >
+          Cancel
+        </button>
+      </form>
+    </div>
+  );
+}
