@@ -1,0 +1,305 @@
+@import "tailwindcss";
+
+:root {
+  --forest: #1b4d3e;
+  --forest-deep: #12382d;
+  --emerald: #2d6a4f;
+  --leaf: #40916c;
+  --mint: #d8f3dc;
+  --coral: #e07a5f;
+  --coral-deep: #c45c45;
+  --amber: #e9b44c;
+  --cream: #fbf7f0;
+  --paper: #fffdf9;
+  --ink: #1c2b24;
+  --muted: #5d6f66;
+  --line: #eadfce;
+  --shadow: 0 18px 40px rgba(27, 77, 62, 0.1);
+}
+
+@theme inline {
+  --color-forest: var(--forest);
+  --color-forest-deep: var(--forest-deep);
+  --color-emerald: var(--emerald);
+  --color-leaf: var(--leaf);
+  --color-mint: var(--mint);
+  --color-coral: var(--coral);
+  --color-coral-deep: var(--coral-deep);
+  --color-amber: var(--amber);
+  --color-cream: var(--cream);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --font-sans: var(--font-nunito);
+  --font-display: var(--font-fraunces);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(circle at top left, rgba(233, 180, 76, 0.18), transparent 32%),
+    radial-gradient(circle at top right, rgba(64, 145, 108, 0.16), transparent 28%),
+    var(--cream);
+  color: var(--ink);
+  font-family: var(--font-nunito), "Nunito Sans", sans-serif;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-fraunces), Fraunces, serif;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+.app-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  box-shadow: var(--shadow);
+}
+
+.btn-primary,
+.btn-secondary,
+.btn-ghost,
+.btn-coral {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.9rem 1.25rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.btn-primary {
+  background: var(--forest);
+  color: white;
+  box-shadow: 0 10px 24px rgba(27, 77, 62, 0.22);
+}
+
+.btn-coral {
+  background: var(--coral);
+  color: white;
+  box-shadow: 0 10px 24px rgba(224, 122, 95, 0.28);
+}
+
+.btn-secondary {
+  background: var(--mint);
+  color: var(--forest-deep);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--forest);
+  border: 1px solid var(--line);
+}
+
+.btn-primary:hover,
+.btn-secondary:hover,
+.btn-ghost:hover,
+.btn-coral:hover {
+  transform: translateY(-1px);
+}
+
+.btn-primary:disabled,
+.btn-coral:disabled,
+.btn-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.field {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 16px;
+  padding: 0.85rem 1rem;
+  color: var(--ink);
+}
+
+.chip {
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chip.active {
+  background: var(--forest);
+  border-color: var(--forest);
+  color: white;
+}
+
+.desktop-nav,
+.bottom-nav {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.25rem;
+  padding: 0.6rem 0.75rem;
+  background: rgba(255, 253, 249, 0.94);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(16px);
+}
+
+.desktop-nav {
+  display: none;
+  border-radius: 22px;
+}
+
+.bottom-nav {
+  display: grid;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding: 0.6rem 0.75rem calc(0.7rem + env(safe-area-inset-bottom));
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.demo-panel {
+  position: fixed;
+  top: 4.6rem;
+  right: 1rem;
+  left: auto;
+  z-index: 40;
+  width: min(16rem, calc(100vw - 2rem));
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.4rem;
+  border-radius: 16px;
+  cursor: pointer;
+}
+
+.nav-item.active {
+  color: var(--forest);
+  background: var(--mint);
+}
+
+.fade-up {
+  animation: fadeUp 0.45s ease both;
+}
+
+.celebrate {
+  animation: pop 0.5s ease both;
+}
+
+.roll-card {
+  animation: rollPulse 0.18s linear infinite;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes rollPulse {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-2px);
+  }
+}
+
+.confetti {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.confetti span {
+  position: absolute;
+  top: -12px;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  animation: fall 1.4s ease-in forwards;
+}
+
+@keyframes fall {
+  to {
+    transform: translateY(280px) rotate(220deg);
+    opacity: 0;
+  }
+}
+
+@media (min-width: 768px) {
+  .desktop-nav {
+    display: grid;
+  }
+
+  .bottom-nav {
+    display: none;
+  }
+
+  .nav-item {
+    flex-direction: row;
+    justify-content: center;
+    font-size: 0.9rem;
+    gap: 0.45rem;
+  }
+}
