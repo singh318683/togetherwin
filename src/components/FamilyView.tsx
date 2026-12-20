@@ -12,16 +12,19 @@ export function FamilyView({
   onCreateGroup: () => void;
   onJoinGroup: () => void;
 }) {
-  const { group, member, dayId, cheer } = useApp();
+  const { group, member, dayId, cheer, t } = useApp();
   const [copied, setCopied] = useState(false);
   if (!group || !member) return null;
 
   const doneIds = new Set(completionsForDay(group, dayId).map((item) => item.memberId));
   const daily = group.daily[dayId];
+  const shareTemplate = t("inviteShare");
 
   async function copyCode() {
     if (!group) return;
-    await navigator.clipboard.writeText(inviteShareText(group.name, group.code));
+    await navigator.clipboard.writeText(
+      inviteShareText(group.name, group.code, undefined, shareTemplate),
+    );
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   }
@@ -30,44 +33,42 @@ export function FamilyView({
     <section className="space-y-4 fade-up">
       <div>
         <p className="text-sm font-extrabold uppercase tracking-[0.18em] text-leaf">
-          Family & friends
+          {t("familyFriends")}
         </p>
         <h1 className="mt-1 text-3xl text-forest-deep">{group.name}</h1>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <button className="btn-primary" onClick={onCreateGroup}>
-          Start a New Group
+          {t("startNewGroup")}
         </button>
         <button className="btn-ghost" onClick={onJoinGroup}>
-          Join with Code
+          {t("joinWithCodeShort")}
         </button>
       </div>
 
       <div className="card p-5">
-        <p className="text-sm font-bold text-muted">Invite code</p>
+        <p className="text-sm font-bold text-muted">{t("inviteCode")}</p>
         <p className="mt-1 font-display text-4xl tracking-[0.28em] text-forest">{group.code}</p>
         <div className="mt-4 grid grid-cols-2 gap-3">
           <button className="btn-secondary" onClick={() => void copyCode()}>
-            {copied ? "Copied" : "Copy invite"}
+            {copied ? t("copied") : t("copyInvite")}
           </button>
           <a
             className="btn-coral"
-            href={whatsappShareUrl(group.name, group.code)}
+            href={whatsappShareUrl(group.name, group.code, undefined, shareTemplate)}
             target="_blank"
             rel="noreferrer"
           >
-            WhatsApp
+            {t("whatsapp")}
           </a>
         </div>
       </div>
 
       <div className="card p-5">
-        <h2 className="text-2xl text-forest-deep">Today’s Progress Board</h2>
+        <h2 className="text-2xl text-forest-deep">{t("progressBoard")}</h2>
         <p className="mt-1 text-sm text-muted">
-          {daily
-            ? `Set by ${daily.setByName}. Cheer anyone still working on it.`
-            : "Waiting for the first person to lock today’s challenge."}
+          {daily ? t("setByCheer", { name: daily.setByName }) : t("waitingLock")}
         </p>
         <ul className="mt-4 space-y-3">
           {group.members.map((person) => {
@@ -83,14 +84,14 @@ export function FamilyView({
                   <div>
                     <p className="font-extrabold text-forest-deep">
                       {person.name}
-                      {person.id === member.id ? " · you" : ""}
+                      {person.id === member.id ? t("youSuffix") : ""}
                     </p>
                     <p className="text-sm text-muted">
                       {done
-                        ? `Done · +${daily?.challenge.points ?? 0} pts`
+                        ? t("donePts", { points: daily?.challenge.points ?? 0 })
                         : daily
-                          ? "Working on it…"
-                          : "Waiting for today’s drop"}
+                          ? t("workingOnIt")
+                          : t("waitingDrop")}
                     </p>
                   </div>
                 </div>
@@ -100,7 +101,7 @@ export function FamilyView({
                     disabled={cheered}
                     onClick={() => void cheer(person.id)}
                   >
-                    {cheered ? "Cheered" : "Cheer"}
+                    {cheered ? t("cheered") : t("cheer")}
                   </button>
                 )}
               </li>
@@ -110,7 +111,7 @@ export function FamilyView({
       </div>
 
       <div className="card p-5">
-        <h2 className="text-2xl text-forest-deep">Family Leaderboard</h2>
+        <h2 className="text-2xl text-forest-deep">{t("leaderboard")}</h2>
         <ol className="mt-4 space-y-2">
           {rankedMembers(group).map((person, index) => (
             <li
@@ -123,7 +124,7 @@ export function FamilyView({
                 <span className="font-extrabold">{person.name}</span>
               </div>
               <p className="text-sm font-extrabold text-forest">
-                {person.points} pts · {person.streak}d
+                {t("ptsStreak", { points: person.points, streak: person.streak })}
               </p>
             </li>
           ))}

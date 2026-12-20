@@ -1,34 +1,55 @@
-import { STORAGE_KEY } from "@/lib/constants";
-import type { AppState } from "@/lib/types";
+import { LEGACY_DEMO_GROUP_CODE, STORAGE_KEY } from "@/lib/constants";
+import { loadLocale } from "@/lib/i18n";
+import type { AppState, Group } from "@/lib/types";
 
 export const EMPTY_STATE: AppState = {
   session: null,
   groups: {},
   memberships: {},
-  demoOffsetMs: 0,
-  demoControlsOpen: false,
+  locale: "en",
 };
+
+function isLegacyDemoGroup(code: string, group?: Group): boolean {
+  if (code !== LEGACY_DEMO_GROUP_CODE) return false;
+  if (!group) return true;
+  return (
+    group.name === "Demo Family" ||
+    group.members.some((member) => member.id.startsWith("demo-"))
+  );
+}
 
 export function loadLocalState(): AppState {
   if (typeof window === "undefined") return EMPTY_STATE;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return EMPTY_STATE;
+    const locale = loadLocale();
+    if (!raw) return { ...EMPTY_STATE, locale };
     const parsed = JSON.parse(raw) as Partial<AppState>;
-    const session = parsed.session ?? null;
+    const groups = { ...(parsed.groups ?? {}) };
     const memberships = { ...(parsed.memberships ?? {}) };
+    let session = parsed.session ?? null;
+
+    for (const [code, group] of Object.entries(groups)) {
+      if (isLegacyDemoGroup(code, group)) {
+        delete groups[code];
+        delete memberships[code];
+        if (session?.groupCode === code) session = null;
+      }
+    }
+
     if (session) {
       memberships[session.groupCode] = session.memberId;
+      if (!groups[session.groupCode]) session = null;
     }
+
     return {
       session,
-      groups: parsed.groups ?? {},
+      groups,
       memberships,
-      demoOffsetMs: parsed.demoOffsetMs ?? 0,
-      demoControlsOpen: parsed.demoControlsOpen ?? false,
+      locale,
     };
   } catch {
-    return EMPTY_STATE;
+    return { ...EMPTY_STATE, locale: loadLocale() };
   }
 }
 

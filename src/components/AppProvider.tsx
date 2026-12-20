@@ -17,12 +17,9 @@ import {
   createGroupRequest,
   fetchGroup,
   joinGroupRequest,
-  resetDemoRequest,
   syncGroupRequest,
 } from "@/lib/api";
 import { EMPTY_STATE, loadLocalState, saveLocalState } from "@/lib/client-store";
-import { DEMO_GROUP_CODE } from "@/lib/constants";
-import { createDemoGroup } from "@/lib/demo";
 import {
   applyCheer,
   applyClaim,
@@ -32,19 +29,16 @@ import {
   customChallenge,
   findMember,
   mergeGroups,
-  revertDayProgress,
 } from "@/lib/game";
+import { saveLocale, t, type UiKey } from "@/lib/i18n";
 import { generateInviteCode, normalizeInviteCode } from "@/lib/invite";
-import {
-  getChallengeDayId,
-  getJustAfterNextDrop,
-  getMsUntilNextDrop,
-} from "@/lib/ist";
+import { getChallengeDayId, getMsUntilNextDrop } from "@/lib/ist";
 import type {
   AppState,
   Challenge,
   ChallengeSource,
   Group,
+  Locale,
   Member,
   Pillar,
   Session,
@@ -70,7 +64,9 @@ interface AppContextValue {
   clearError: () => void;
   dismissCelebration: () => void;
   dismissCreatedGroup: () => void;
-  startDemo: () => Promise<void>;
+  locale: Locale;
+  t: (key: UiKey, vars?: Record<string, string | number>) => string;
+  setLocale: (locale: Locale) => void;
   createFamily: (input: {
     groupName: string;
     memberName: string;
@@ -82,9 +78,6 @@ interface AppContextValue {
     avatar: string;
   }) => Promise<boolean>;
   switchGroup: (code: string) => void;
-  switchMember: (memberId: string) => void;
-  simulateReset: () => Promise<void>;
-  toggleDemoControls: () => void;
   leaveGroup: () => void;
   drawAutoChallenge: () => Challenge;
   lockChallenge: (challenge: Challenge, source: ChallengeSource) => Promise<boolean>;
@@ -100,10 +93,6 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-function effectiveNow(offsetMs: number): Date {
-  return new Date(Date.now() + offsetMs);
-}
-
 export function AppProvider({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [state, setState] = useState<AppState>(EMPTY_STATE);
@@ -115,14 +104,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const local = loadLocalState();
-    const now = effectiveNow(local.demoOffsetMs);
-    const dayId = getChallengeDayId(now);
-    if (!local.groups[DEMO_GROUP_CODE]) {
-      local.groups[DEMO_GROUP_CODE] = createDemoGroup(dayId);
-    }
-    if (!local.memberships[DEMO_GROUP_CODE]) {
-      local.memberships[DEMO_GROUP_CODE] = "demo-priya";
-    }
     const frame = window.requestAnimationFrame(() => {
       setState(local);
       setHydrated(true);
@@ -145,10 +126,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const now = useMemo(
-    () => new Date(clock + state.demoOffsetMs),
-    [clock, state.demoOffsetMs],
-  );
+  const now = useMemo(() => new Date(clock), [clock]);
   const dayId = getChallengeDayId(now);
   const countdownMs = getMsUntilNextDrop(now);
 
@@ -171,22 +149,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const refreshGroup = useCallback(
-    async (code: string, offsetMs = state.demoOffsetMs) => {
-      try {
-        const remote = await fetchGroup(code, effectiveNow(offsetMs).toISOString());
-        if (!remote) return;
-        setState((current) => {
-          const merged = mergeGroups(current.groups[code], remote);
-          if (!merged) return current;
-          return { ...current, groups: { ...current.groups, [code]: merged } };
-        });
-      } catch {
-        // Local persistence keeps the demo usable offline or on a cold serverless instance.
-      }
-    },
-    [state.demoOffsetMs],
-  );
+  const refreshGroup = useCallback(async (code: string) => {
+    try {
+      const remote = await fetchGroup(code, new Date().toISOString());
+      if (!remote) return;
+      setState((current) => {
+        const merged = mergeGroups(current.groups[code], remote);
+        if (!merged) return current;
+        return { ...current, groups: { ...current.groups, [code]: merged } };
+      });
+    } catch {
+      // Local persistence keeps the app usable offline or on a cold serverless instance.
+    }
+  }, []);
 
   useEffect(() => {
     if (!ready || !state.session) return;
@@ -196,21 +171,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [ready, refreshGroup, state.session]);
-
-  const startDemo = useCallback(async () => {
-    const demoNow = effectiveNow(state.demoOffsetMs);
-    let demo = state.groups[DEMO_GROUP_CODE] ?? createDemoGroup(getChallengeDayId(demoNow));
-    try {
-      const remote = await fetchGroup(DEMO_GROUP_CODE, demoNow.toISOString());
-      demo = mergeGroups(demo, remote ?? undefined) ?? demo;
-    } catch {
-      // Keep the seeded local demo family.
-    }
-    persistGroup(demo, {
-      groupCode: DEMO_GROUP_CODE,
-      memberId: state.memberships[DEMO_GROUP_CODE] ?? "demo-priya",
-    });
-  }, [persistGroup, state.demoOffsetMs, state.groups, state.memberships]);
 
   const createFamily = useCallback(
     async (input: { groupName: string; memberName: string; avatar: string }) => {
@@ -261,9 +221,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setCreatedGroup(null);
         return true;
       } catch (caught) {
-        const local = state.groups[code] ?? (code === DEMO_GROUP_CODE
-          ? createDemoGroup(dayId)
-          : undefined);
+        const local = state.groups[code];
         if (!local) {
           setError(caught instanceof Error ? caught.message : "Could not join that group");
           return false;
@@ -286,7 +244,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return true;
       }
     },
-    [dayId, persistGroup, state.groups, state.memberships],
+    [persistGroup, state.groups, state.memberships],
   );
 
   const switchGroup = useCallback(
@@ -300,40 +258,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [persistGroup, state.groups, state.memberships],
   );
 
-  const switchMember = useCallback((memberId: string) => {
-    setState((current) => {
-      if (!current.session) return current;
-      return {
-        ...current,
-        session: { ...current.session, memberId },
-        memberships: {
-          ...current.memberships,
-          [current.session.groupCode]: memberId,
-        },
-      };
-    });
-  }, []);
-
-  const simulateReset = useCallback(async () => {
-    const nextNow = getJustAfterNextDrop(effectiveNow(state.demoOffsetMs));
-    const offset = nextNow.getTime() - Date.now();
-    setState((current) => ({ ...current, demoOffsetMs: offset, demoControlsOpen: false }));
-    try {
-      const remote = await resetDemoRequest(nextNow.toISOString());
-      persistGroup(remote);
-    } catch {
-      const current = state.groups[DEMO_GROUP_CODE];
-      if (!current) return;
-      persistGroup(revertDayProgress(current, getChallengeDayId(nextNow)));
+  const setLocale = useCallback((locale: Locale) => {
+    saveLocale(locale);
+    setState((current) => ({ ...current, locale }));
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = locale === "hi" ? "hi" : "en";
     }
-  }, [persistGroup, state.demoOffsetMs, state.groups]);
-
-  const toggleDemoControls = useCallback(() => {
-    setState((current) => ({
-      ...current,
-      demoControlsOpen: !current.demoControlsOpen,
-    }));
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    document.documentElement.lang = state.locale === "hi" ? "hi" : "en";
+  }, [ready, state.locale]);
 
   const leaveGroup = useCallback(() => {
     setState((current) => ({ ...current, session: null }));
@@ -438,13 +374,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     clearError: () => setError(null),
     dismissCelebration: () => setCelebration(null),
     dismissCreatedGroup: () => setCreatedGroup(null),
-    startDemo,
+    locale: state.locale,
+    t: (key, vars) => t(state.locale, key, vars),
+    setLocale,
     createFamily,
     joinFamily,
     switchGroup,
-    switchMember,
-    simulateReset,
-    toggleDemoControls,
     leaveGroup,
     drawAutoChallenge,
     lockChallenge,

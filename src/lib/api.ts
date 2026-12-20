@@ -99,12 +99,3 @@ export async function syncGroupRequest(group: Group): Promise<Group> {
   return data.group;
 }
 
-export async function resetDemoRequest(nowIso?: string): Promise<Group> {
-  const response = await fetch("/api/demo/reset", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ nowIso }),
-  });
-  const data = await parseJson<{ group: Group }>(response);
-  return data.group;
-}
