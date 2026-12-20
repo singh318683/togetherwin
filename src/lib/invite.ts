@@ -28,13 +28,30 @@ export function inviteLink(code: string, origin?: string): string {
   const base =
     origin ??
     (typeof window !== "undefined" ? window.location.origin : "https://togetherwin.app");
-  return `${base}/join?code=${normalizeInviteCode(code)}`;
+  return `${base}/join?join=${normalizeInviteCode(code)}`;
 }
 
-export function inviteShareText(groupName: string, code: string, origin?: string): string {
-  return `Join our ${groupName} on TogetherWin! Small daily health wins, together. Use invite code ${code} or open ${inviteLink(code, origin)}.`;
+export function inviteShareText(
+  groupName: string,
+  code: string,
+  origin?: string,
+  template?: string,
+): string {
+  const link = inviteLink(code, origin);
+  if (template) {
+    return template
+      .replaceAll("{group}", groupName)
+      .replaceAll("{code}", code)
+      .replaceAll("{link}", link);
+  }
+  return `Join our ${groupName} on TogetherWin! Small daily health wins, together. Use invite code ${code} or open ${link}.`;
 }
 
-export function whatsappShareUrl(groupName: string, code: string, origin?: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(inviteShareText(groupName, code, origin))}`;
+export function whatsappShareUrl(
+  groupName: string,
+  code: string,
+  origin?: string,
+  template?: string,
+): string {
+  return `https://wa.me/?text=${encodeURIComponent(inviteShareText(groupName, code, origin, template))}`;
 }

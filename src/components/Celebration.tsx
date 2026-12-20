@@ -6,7 +6,7 @@ import { useApp } from "@/components/AppProvider";
 const COLORS = ["#E07A5F", "#E9B44C", "#40916C", "#1B4D3E", "#F4A261"];
 
 export function Celebration() {
-  const { celebration, dismissCelebration } = useApp();
+  const { celebration, dismissCelebration, locale, t } = useApp();
   if (!celebration) return null;
 
   return (
@@ -25,25 +25,28 @@ export function Celebration() {
           ))}
         </div>
         <p className="text-sm font-extrabold uppercase tracking-[0.2em] text-leaf">
-          Honor-system win
+          {t("honorWin")}
         </p>
-        <h2 className="mt-2 text-3xl text-forest-deep">You did it!</h2>
-        <p className="mt-2 text-lg font-extrabold text-coral">+{celebration.points} pts</p>
-        <p className="mt-1 text-sm text-muted">{celebration.streak}-day streak</p>
+        <h2 className="mt-2 text-3xl text-forest-deep">{t("youDidIt")}</h2>
+        <p className="mt-2 text-lg font-extrabold text-coral">
+          +{celebration.points} {t("pts")}
+        </p>
+        <p className="mt-1 text-sm text-muted">{t("streakDays", { streak: celebration.streak })}</p>
         {celebration.badges.length > 0 && (
           <div className="mt-4 space-y-1">
             {celebration.badges.map((id) => {
               const badge = badgeById(id);
+              const name = locale === "hi" ? badge?.nameHi : badge?.name;
               return (
                 <p key={id} className="text-sm font-bold text-forest">
-                  {badge?.emoji} {badge?.name} unlocked
+                  {badge?.emoji} {t("unlocked", { name: name ?? id })}
                 </p>
               );
             })}
           </div>
         )}
         <button className="btn-primary mt-5 w-full" onClick={dismissCelebration}>
-          Keep going
+          {t("keepGoing")}
         </button>
       </div>
     </div>

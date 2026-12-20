@@ -6,10 +6,14 @@ export type ChallengeSource = "auto" | "manual" | "custom";
 
 export type TabId = "today" | "family" | "explore" | "you";
 
+export type Locale = "en" | "hi";
+
 export interface Challenge {
   id: string;
   title: string;
   description: string;
+  titleHi: string;
+  detailHi: string;
   pillar: Pillar;
   effort: Effort;
   points: number;
@@ -79,8 +83,7 @@ export interface AppState {
   session: Session | null;
   groups: Record<string, Group>;
   memberships: Record<string, string>;
-  demoOffsetMs: number;
-  demoControlsOpen: boolean;
+  locale: Locale;
 }
 
 export interface ClaimRequest {

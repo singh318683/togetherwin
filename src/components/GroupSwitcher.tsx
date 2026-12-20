@@ -1,7 +1,6 @@
 "use client";
 
 import { useApp } from "@/components/AppProvider";
-import { DEMO_GROUP_CODE } from "@/lib/constants";
 
 export function GroupSwitcher({
   onClose,
@@ -12,21 +11,16 @@ export function GroupSwitcher({
   onCreate: () => void;
   onJoin: () => void;
 }) {
-  const { state, group, switchGroup } = useApp();
-  const codes = Array.from(
-    new Set([
-      ...Object.keys(state.memberships),
-      ...(state.groups[DEMO_GROUP_CODE] ? [DEMO_GROUP_CODE] : []),
-    ]),
-  );
+  const { state, group, switchGroup, t } = useApp();
+  const codes = Object.keys(state.memberships);
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="card sheet space-y-4 p-5" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl text-forest-deep">Your groups</h2>
+          <h2 className="text-2xl text-forest-deep">{t("yourGroups")}</h2>
           <button type="button" className="text-sm font-bold text-muted" onClick={onClose}>
-            Close
+            {t("close")}
           </button>
         </div>
         <ul className="space-y-2">
@@ -54,17 +48,17 @@ export function GroupSwitcher({
                       {person ? ` · ${person.avatar} ${person.name}` : ""}
                     </span>
                   </span>
-                  {active && <span className="text-xs font-extrabold text-forest">Current</span>}
+                  {active && <span className="text-xs font-extrabold text-forest">{t("current")}</span>}
                 </button>
               </li>
             );
           })}
         </ul>
         <button className="btn-primary w-full" onClick={onCreate}>
-          + New Group
+          {t("newGroup")}
         </button>
         <button className="btn-ghost w-full" onClick={onJoin}>
-          Join with Code
+          {t("joinWithCodeShort")}
         </button>
       </div>
     </div>

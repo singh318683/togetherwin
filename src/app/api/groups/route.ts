@@ -5,7 +5,6 @@ import { createStoredGroup, getGroup, listKnownCodes, persistenceMode } from "@/
 export async function GET() {
   return Response.json({
     persistence: persistenceMode(),
-    demoCode: "SUN429",
   });
 }
 

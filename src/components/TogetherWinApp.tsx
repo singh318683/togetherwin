@@ -3,22 +3,22 @@
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import { Celebration } from "@/components/Celebration";
-import { DemoControls } from "@/components/DemoControls";
 import { ExploreView } from "@/components/ExploreView";
 import { FamilyView } from "@/components/FamilyView";
 import { GroupCreatedBanner } from "@/components/GroupCreatedBanner";
 import { GroupSheet } from "@/components/GroupSheet";
 import { GroupSwitcher } from "@/components/GroupSwitcher";
+import { LanguageToggle } from "@/components/LanguageToggle";
 import { TodayView } from "@/components/TodayView";
 import { WelcomeScreen } from "@/components/WelcomeScreen";
 import { YouView } from "@/components/YouView";
 import type { TabId } from "@/lib/types";
 
-const TABS: { id: TabId; href: string; label: string; icon: string }[] = [
-  { id: "today", href: "/", label: "Today", icon: "☀️" },
-  { id: "family", href: "/family", label: "Family", icon: "🏡" },
-  { id: "explore", href: "/explore", label: "Explore", icon: "🔎" },
-  { id: "you", href: "/you", label: "You", icon: "🌿" },
+const TABS: { id: TabId; href: string; icon: string; labelKey: "today" | "family" | "explore" | "you" }[] = [
+  { id: "today", href: "/", icon: "☀️", labelKey: "today" },
+  { id: "family", href: "/family", icon: "🏡", labelKey: "family" },
+  { id: "explore", href: "/explore", icon: "🔎", labelKey: "explore" },
+  { id: "you", href: "/you", icon: "🌿", labelKey: "you" },
 ];
 
 function tabFromPath(pathname: string): TabId {
@@ -29,7 +29,7 @@ function tabFromPath(pathname: string): TabId {
 }
 
 function Shell() {
-  const { ready, state, group, member, createdGroup, toggleDemoControls } = useApp();
+  const { ready, state, group, member, createdGroup, t } = useApp();
   const [tab, setTab] = useState<TabId>("today");
   const [sheet, setSheet] = useState<"switch" | "create" | "join" | null>(null);
 
@@ -44,7 +44,6 @@ function Shell() {
     setTab(next);
     window.history.pushState({}, "", href);
     window.scrollTo({ top: 0, behavior: "instant" });
-    if (state.demoControlsOpen) toggleDemoControls();
   }
 
   if (!ready || !state.session || !group || !member) {
@@ -67,13 +66,13 @@ function Shell() {
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <LanguageToggle />
           <button
             className="btn-primary px-3 py-2 text-xs shadow-sm"
             onClick={() => setSheet("create")}
           >
-            + New Group
+            {t("newGroup")}
           </button>
-          <DemoControls />
           <div className="rounded-full bg-white px-3 py-2 text-sm font-extrabold shadow-sm">
             {member.avatar} {member.name} · {member.streak}d
           </div>
@@ -88,7 +87,7 @@ function Shell() {
             onClick={() => go(item.id, item.href)}
           >
             <span>{item.icon}</span>
-            {item.label}
+            {t(item.labelKey)}
           </button>
         ))}
       </nav>
@@ -114,7 +113,7 @@ function Shell() {
             onClick={() => go(item.id, item.href)}
           >
             <span>{item.icon}</span>
-            {item.label}
+            {t(item.labelKey)}
           </button>
         ))}
       </nav>

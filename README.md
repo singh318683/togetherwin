@@ -1,21 +1,23 @@
 # TogetherWin
 
-**Small daily health wins, together.**
+**Small daily health wins, together.**  
+**छोटी रोज़ की सेहत वाली जीत, साथ मिलकर।**
 
 TogetherWin is a warm, mobile-first web app for families and friends. Each group shares one honor-system healthy challenge per day. There is no calorie diary, photo proof, or food logging — just a shared goal and a single honest tap.
 
 The daily slot resets at **9:00 AM IST** (`Asia/Kolkata`). Whoever opens the app first after the drop can lock the day’s challenge for the whole group.
 
+The app is available in **English** and **हिंदी**.
+
 ## What you can do
 
 - See a live countdown to the next 9:00 AM IST drop
-- Claim **You’re First Today!** and set the challenge with Auto Pick or Manual / custom entry
-- Browse the curated **100-Challenge Explorer** by pillar, effort, and keyword
-- Tap **I Did It!** for points, streaks, badges, and history
-- Start a new group from the top bar or Family screen, share the invite code, or join with a code
-- Switch between Demo Family and any groups you belong to
+- Claim **You’re First Today!** / **आज आप सबसे पहले हैं!** and set the challenge with Auto Pick or Manual / custom entry
+- Browse the curated **100-Challenge Explorer** by pillar, effort, and keyword in English or Hindi
+- Tap **I Did It!** / **मैंने कर दिखाया!** for points, streaks, badges, and history
+- Start a new group with a 6-character invite code, or join with a name and avatar
 - Cheer people on the Today’s Progress Board and compare the Family Leaderboard
-- Open the pre-seeded **Demo Family** (`SUN429`) and use Demo Controls to switch members or simulate the next 9:00 AM IST reset
+- Switch between the groups you belong to
 
 ## Local development
 
@@ -59,3 +61,4 @@ UPSTASH_REDIS_REST_TOKEN=
 - Auto Pick avoids recent group repeats and allows one re-roll before lock-in
 - The first successful claim wins; later claims cannot overwrite today’s challenge
 - Points scale as Easy 20–30, Medium 35–45, and Stretch 50–60
+- Invite links use `?join=CODE`

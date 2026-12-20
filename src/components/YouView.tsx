@@ -2,11 +2,12 @@
 
 import { BADGES } from "@/lib/badges";
 import { useApp } from "@/components/AppProvider";
+import { localizedChallenge } from "@/lib/challenge-text";
+import { pillarLabel } from "@/lib/i18n";
 import { formatIstDateLabel } from "@/lib/ist";
-import { PILLAR_LABEL } from "@/lib/constants";
 
 export function YouView({ onSwitchGroup }: { onSwitchGroup: () => void }) {
-  const { group, member } = useApp();
+  const { group, member, locale, t } = useApp();
   if (!group || !member) return null;
 
   const myHistory = group.history.filter((entry) =>
@@ -28,21 +29,21 @@ export function YouView({ onSwitchGroup }: { onSwitchGroup: () => void }) {
         <div className="mt-5 grid grid-cols-3 gap-3 text-center">
           <div className="rounded-2xl bg-cream p-3">
             <p className="font-display text-2xl text-forest">{member.points}</p>
-            <p className="text-xs font-bold text-muted">Points</p>
+            <p className="text-xs font-bold text-muted">{t("points")}</p>
           </div>
           <div className="rounded-2xl bg-cream p-3">
             <p className="font-display text-2xl text-forest">{member.streak}</p>
-            <p className="text-xs font-bold text-muted">Day streak</p>
+            <p className="text-xs font-bold text-muted">{t("dayStreak")}</p>
           </div>
           <div className="rounded-2xl bg-cream p-3">
             <p className="font-display text-2xl text-forest">{member.badges.length}</p>
-            <p className="text-xs font-bold text-muted">Badges</p>
+            <p className="text-xs font-bold text-muted">{t("badges")}</p>
           </div>
         </div>
       </div>
 
       <div className="card p-5">
-        <h2 className="text-2xl text-forest-deep">Milestone badges</h2>
+        <h2 className="text-2xl text-forest-deep">{t("milestoneBadges")}</h2>
         <div className="mt-4 grid gap-3">
           {BADGES.map((badge) => {
             const earned = member.badges.includes(badge.id);
@@ -52,9 +53,11 @@ export function YouView({ onSwitchGroup }: { onSwitchGroup: () => void }) {
                 className={`rounded-2xl px-3 py-3 ${earned ? "bg-mint" : "bg-cream opacity-70"}`}
               >
                 <p className="font-extrabold">
-                  {badge.emoji} {badge.name}
+                  {badge.emoji} {locale === "hi" ? badge.nameHi : badge.name}
                 </p>
-                <p className="text-sm text-muted">{badge.description}</p>
+                <p className="text-sm text-muted">
+                  {locale === "hi" ? badge.descriptionHi : badge.description}
+                </p>
               </div>
             );
           })}
@@ -62,26 +65,29 @@ export function YouView({ onSwitchGroup }: { onSwitchGroup: () => void }) {
       </div>
 
       <div className="card p-5">
-        <h2 className="text-2xl text-forest-deep">Past challenge history</h2>
+        <h2 className="text-2xl text-forest-deep">{t("history")}</h2>
         {myHistory.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">Your completed days will land here.</p>
+          <p className="mt-3 text-sm text-muted">{t("historyEmpty")}</p>
         ) : (
           <ul className="mt-4 space-y-3">
-            {myHistory.map((entry) => (
-              <li key={entry.dayId} className="rounded-2xl border border-line p-3">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-coral">
-                  {formatIstDateLabel(entry.dayId)} · {PILLAR_LABEL[entry.challenge.pillar]}
-                </p>
-                <p className="font-bold text-forest-deep">{entry.challenge.title}</p>
-                <p className="text-sm text-muted">Set by {entry.setByName}</p>
-              </li>
-            ))}
+            {myHistory.map((entry) => {
+              const text = localizedChallenge(entry.challenge, locale);
+              return (
+                <li key={entry.dayId} className="rounded-2xl border border-line p-3">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-coral">
+                    {formatIstDateLabel(entry.dayId)} · {pillarLabel(locale, entry.challenge.pillar)}
+                  </p>
+                  <p className="font-bold text-forest-deep">{text.title}</p>
+                  <p className="text-sm text-muted">{t("setBy", { name: entry.setByName })}</p>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
 
       <button className="btn-ghost w-full" onClick={onSwitchGroup}>
-        Switch group
+        {t("switchGroup")}
       </button>
     </section>
   );

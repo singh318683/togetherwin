@@ -345,10 +345,14 @@ export function customChallenge(input: {
   const points = Math.min(60, Math.max(20, Math.round(input.points)));
   const effort: Challenge["effort"] =
     points <= 30 ? "easy" : points <= 45 ? "medium" : "stretch";
+  const title = input.title.trim();
+  const description = input.description.trim();
   return {
     id: `custom_${Date.now().toString(36)}`,
-    title: input.title.trim(),
-    description: input.description.trim(),
+    title,
+    description,
+    titleHi: title,
+    detailHi: description,
     pillar: input.pillar,
     effort,
     points,

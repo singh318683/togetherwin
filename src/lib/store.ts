@@ -1,7 +1,5 @@
 import { Redis } from "@upstash/redis";
-import { DEMO_GROUP_CODE } from "@/lib/constants";
-import { createDemoGroup } from "@/lib/demo";
-import { applyCheer, applyClaim, applyCompletion, mergeGroups, revertDayProgress } from "@/lib/game";
+import { applyCheer, applyClaim, applyCompletion, mergeGroups } from "@/lib/game";
 import { getChallengeDayId, parseNowIso } from "@/lib/ist";
 import type {
   Challenge,
@@ -64,20 +62,8 @@ async function writeGroup(group: Group): Promise<void> {
   memory().groups.set(group.code, group);
 }
 
-export async function ensureDemoGroup(now = new Date()): Promise<Group> {
-  const existing = await readGroup(DEMO_GROUP_CODE);
-  if (existing) return existing;
-  const demo = createDemoGroup(getChallengeDayId(now));
-  await writeGroup(demo);
-  return demo;
-}
-
-export async function getGroup(code: string, now = new Date()): Promise<Group | null> {
-  const normalized = code.toUpperCase();
-  if (normalized === DEMO_GROUP_CODE) {
-    await ensureDemoGroup(now);
-  }
-  return readGroup(normalized);
+export async function getGroup(code: string): Promise<Group | null> {
+  return readGroup(code.toUpperCase());
 }
 
 export async function saveGroup(group: Group): Promise<Group> {
@@ -123,7 +109,7 @@ export async function claimDailyChallenge(input: {
     throw new Error("That challenge day is no longer open");
   }
 
-  const group = await getGroup(input.code, now);
+  const group = await getGroup(input.code);
   if (!group) throw new Error("Group not found");
   const member = group.members.find((item) => item.id === input.memberId);
   if (!member) throw new Error("Member not found");
@@ -207,22 +193,10 @@ export async function cheerMember(input: {
   return result;
 }
 
-export async function resetDemoDay(now = new Date()): Promise<Group> {
-  const group = await ensureDemoGroup(now);
-  const dayId = getChallengeDayId(now);
-  const next = revertDayProgress(group, dayId);
-  const redis = redisClient();
-  if (redis) {
-    await redis.del(claimKey(DEMO_GROUP_CODE, dayId));
-  }
-  await writeGroup(next);
-  return next;
-}
-
 export async function listKnownCodes(): Promise<string[]> {
   const redis = redisClient();
   if (redis) {
-    return [DEMO_GROUP_CODE];
+    return [];
   }
   return Array.from(memory().groups.keys());
 }

@@ -15,7 +15,7 @@ export function GroupSheet({
   onClose: () => void;
   onCreated?: () => void;
 }) {
-  const { createFamily, joinFamily, error, clearError, member } = useApp();
+  const { createFamily, joinFamily, error, clearError, member, t } = useApp();
   const [groupName, setGroupName] = useState("");
   const [memberName, setMemberName] = useState(member?.name ?? "");
   const [code, setCode] = useState("");
@@ -48,27 +48,27 @@ export function GroupSheet({
       >
         <div className="flex items-center justify-between">
           <h2 className="text-2xl text-forest-deep">
-            {mode === "create" ? "Start a New Group" : "Join with Code"}
+            {mode === "create" ? t("startNewGroup") : t("joinWithCodeShort")}
           </h2>
           <button type="button" className="text-sm font-bold text-muted" onClick={onClose}>
-            Close
+            {t("close")}
           </button>
         </div>
         {mode === "create" && (
           <label className="block text-sm font-bold">
-            Group name
+            {t("groupName")}
             <input
               className="field mt-1"
               value={groupName}
               onChange={(event) => setGroupName(event.target.value)}
-              placeholder="Singh Family or College Friends"
+              placeholder={t("groupNamePlaceholder")}
               required
             />
           </label>
         )}
         {mode === "join" && (
           <label className="block text-sm font-bold">
-            Invite code
+            {t("inviteCode")}
             <input
               className="field mt-1 uppercase tracking-[0.3em]"
               value={code}
@@ -80,17 +80,17 @@ export function GroupSheet({
           </label>
         )}
         <label className="block text-sm font-bold">
-          Your name
+          {t("yourName")}
           <input
             className="field mt-1"
             value={memberName}
             onChange={(event) => setMemberName(event.target.value)}
-            placeholder="Priya"
+            placeholder={t("namePlaceholder")}
             required
           />
         </label>
         <fieldset>
-          <legend className="text-sm font-bold">Avatar emoji</legend>
+          <legend className="text-sm font-bold">{t("avatar")}</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {AVATARS.map((item) => (
               <button
@@ -108,7 +108,7 @@ export function GroupSheet({
         </fieldset>
         {error && <p className="text-sm font-bold text-coral-deep">{error}</p>}
         <button className="btn-primary w-full" disabled={busy}>
-          {mode === "create" ? "Create group" : "Join group"}
+          {mode === "create" ? t("createGroup") : t("joinGroup")}
         </button>
         <button
           type="button"
@@ -118,7 +118,7 @@ export function GroupSheet({
             onClose();
           }}
         >
-          Cancel
+          {t("cancel")}
         </button>
       </form>
     </div>

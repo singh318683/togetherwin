@@ -1,13 +1,14 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { AVATARS, DEMO_GROUP_CODE } from "@/lib/constants";
+import { LanguageToggle } from "@/components/LanguageToggle";
 import { useApp } from "@/components/AppProvider";
+import { AVATARS } from "@/lib/constants";
 
 type Mode = "home" | "create" | "join";
 
 export function WelcomeScreen() {
-  const { startDemo, createFamily, joinFamily, error, clearError } = useApp();
+  const { createFamily, joinFamily, error, clearError, t } = useApp();
   const [mode, setMode] = useState<Mode>("home");
   const [groupName, setGroupName] = useState("");
   const [memberName, setMemberName] = useState("");
@@ -17,7 +18,7 @@ export function WelcomeScreen() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const invite = params.get("code");
+    const invite = params.get("join") || params.get("code");
     if (!invite) return;
     const frame = window.requestAnimationFrame(() => {
       setCode(invite.toUpperCase());
@@ -42,33 +43,25 @@ export function WelcomeScreen() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col px-5 py-8">
-      <div className="fade-up">
+      <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-extrabold uppercase tracking-[0.22em] text-leaf">
           TogetherWin
         </p>
-        <h1 className="mt-3 text-4xl leading-tight text-forest-deep">
-          Small daily health wins, together
-        </h1>
-        <p className="mt-3 text-base leading-7 text-muted">
-          One shared honor-system challenge each day, reset at 9:00 AM IST.
-          No calorie diaries. Just a family goal and a single honest tap.
-        </p>
+        <LanguageToggle />
+      </div>
+      <div className="fade-up mt-4">
+        <h1 className="text-4xl leading-tight text-forest-deep">{t("tagline")}</h1>
+        <p className="mt-3 text-base leading-7 text-muted">{t("welcomeBody")}</p>
       </div>
 
       {mode === "home" && (
         <div className="mt-8 space-y-3 fade-up">
-          <button className="btn-primary w-full" onClick={() => void startDemo()}>
-            Open Demo Family
-          </button>
-          <button className="btn-secondary w-full" onClick={() => setMode("create")}>
-            Start a New Group
+          <button className="btn-primary w-full" onClick={() => setMode("create")}>
+            {t("startNewGroup")}
           </button>
           <button className="btn-ghost w-full" onClick={() => setMode("join")}>
-            Join with an invite code
+            {t("joinWithCode")}
           </button>
-          <p className="pt-2 text-center text-sm text-muted">
-            Demo invite code: <strong>{DEMO_GROUP_CODE}</strong>
-          </p>
         </div>
       )}
 
@@ -85,48 +78,48 @@ export function WelcomeScreen() {
               setMode("home");
             }}
           >
-            ← Back
+            {t("back")}
           </button>
           <h2 className="text-2xl text-forest-deep">
-            {mode === "create" ? "Start a New Group" : "Join a group"}
+            {mode === "create" ? t("startNewGroup") : t("joinWithCode")}
           </h2>
           {mode === "create" && (
             <label className="block text-sm font-bold">
-              Group name
+              {t("groupName")}
               <input
                 className="field mt-1"
                 value={groupName}
                 onChange={(event) => setGroupName(event.target.value)}
-                placeholder="Singh Family or College Friends"
+                placeholder={t("groupNamePlaceholder")}
                 required
               />
             </label>
           )}
           {mode === "join" && (
             <label className="block text-sm font-bold">
-              Invite code
+              {t("inviteCode")}
               <input
                 className="field mt-1 uppercase tracking-[0.3em]"
                 value={code}
                 onChange={(event) => setCode(event.target.value.toUpperCase())}
                 maxLength={6}
-                placeholder="SUN429"
+                placeholder="WIN482"
                 required
               />
             </label>
           )}
           <label className="block text-sm font-bold">
-            Your name
+            {t("yourName")}
             <input
               className="field mt-1"
               value={memberName}
               onChange={(event) => setMemberName(event.target.value)}
-              placeholder="Priya"
+              placeholder={t("namePlaceholder")}
               required
             />
           </label>
           <fieldset>
-            <legend className="text-sm font-bold">Avatar</legend>
+            <legend className="text-sm font-bold">{t("avatar")}</legend>
             <div className="mt-2 flex flex-wrap gap-2">
               {AVATARS.map((item) => (
                 <button
@@ -144,7 +137,7 @@ export function WelcomeScreen() {
           </fieldset>
           {error && <p className="text-sm font-bold text-coral-deep">{error}</p>}
           <button className="btn-primary w-full" disabled={busy}>
-            {mode === "create" ? "Start a New Group" : "Join group"}
+            {mode === "create" ? t("startNewGroup") : t("joinGroup")}
           </button>
         </form>
       )}
