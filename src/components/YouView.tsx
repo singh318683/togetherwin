@@ -5,8 +5,8 @@ import { useApp } from "@/components/AppProvider";
 import { formatIstDateLabel } from "@/lib/ist";
 import { PILLAR_LABEL } from "@/lib/constants";
 
-export function YouView() {
-  const { group, member, leaveGroup } = useApp();
+export function YouView({ onSwitchGroup }: { onSwitchGroup: () => void }) {
+  const { group, member } = useApp();
   if (!group || !member) return null;
 
   const myHistory = group.history.filter((entry) =>
@@ -80,7 +80,7 @@ export function YouView() {
         )}
       </div>
 
-      <button className="btn-ghost w-full" onClick={leaveGroup}>
+      <button className="btn-ghost w-full" onClick={onSwitchGroup}>
         Switch group
       </button>
     </section>

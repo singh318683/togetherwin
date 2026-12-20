@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { AVATARS, DEMO_GROUP_CODE } from "@/lib/constants";
 import { useApp } from "@/components/AppProvider";
 
@@ -14,6 +14,17 @@ export function WelcomeScreen() {
   const [code, setCode] = useState("");
   const [avatar, setAvatar] = useState(AVATARS[0]);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const invite = params.get("code");
+    if (!invite) return;
+    const frame = window.requestAnimationFrame(() => {
+      setCode(invite.toUpperCase());
+      setMode("join");
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   async function onCreate(event: FormEvent) {
     event.preventDefault();
@@ -50,7 +61,7 @@ export function WelcomeScreen() {
             Open Demo Family
           </button>
           <button className="btn-secondary w-full" onClick={() => setMode("create")}>
-            Create a family group
+            Start a New Group
           </button>
           <button className="btn-ghost w-full" onClick={() => setMode("join")}>
             Join with an invite code
@@ -77,7 +88,7 @@ export function WelcomeScreen() {
             ← Back
           </button>
           <h2 className="text-2xl text-forest-deep">
-            {mode === "create" ? "Create your group" : "Join a group"}
+            {mode === "create" ? "Start a New Group" : "Join a group"}
           </h2>
           {mode === "create" && (
             <label className="block text-sm font-bold">
@@ -86,7 +97,7 @@ export function WelcomeScreen() {
                 className="field mt-1"
                 value={groupName}
                 onChange={(event) => setGroupName(event.target.value)}
-                placeholder="Singh Family"
+                placeholder="Singh Family or College Friends"
                 required
               />
             </label>
@@ -133,7 +144,7 @@ export function WelcomeScreen() {
           </fieldset>
           {error && <p className="text-sm font-bold text-coral-deep">{error}</p>}
           <button className="btn-primary w-full" disabled={busy}>
-            {mode === "create" ? "Create group" : "Join group"}
+            {mode === "create" ? "Start a New Group" : "Join group"}
           </button>
         </form>
       )}

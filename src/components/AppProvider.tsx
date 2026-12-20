@@ -65,20 +65,23 @@ interface AppContextValue {
   group: Group | null;
   member: Member | null;
   celebration: Celebration | null;
+  createdGroup: Group | null;
   error: string | null;
   clearError: () => void;
   dismissCelebration: () => void;
+  dismissCreatedGroup: () => void;
   startDemo: () => Promise<void>;
   createFamily: (input: {
     groupName: string;
     memberName: string;
     avatar: string;
-  }) => Promise<void>;
+  }) => Promise<Group | null>;
   joinFamily: (input: {
     code: string;
     memberName: string;
     avatar: string;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
+  switchGroup: (code: string) => void;
   switchMember: (memberId: string) => void;
   simulateReset: () => Promise<void>;
   toggleDemoControls: () => void;
@@ -107,6 +110,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [clock, setClock] = useState(0);
   const ready = hydrated && clock > 0;
   const [celebration, setCelebration] = useState<Celebration | null>(null);
+  const [createdGroup, setCreatedGroup] = useState<Group | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -115,6 +119,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const dayId = getChallengeDayId(now);
     if (!local.groups[DEMO_GROUP_CODE]) {
       local.groups[DEMO_GROUP_CODE] = createDemoGroup(dayId);
+    }
+    if (!local.memberships[DEMO_GROUP_CODE]) {
+      local.memberships[DEMO_GROUP_CODE] = "demo-priya";
     }
     const frame = window.requestAnimationFrame(() => {
       setState(local);
@@ -149,11 +156,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const member = group && state.session ? findMember(group, state.session.memberId) ?? null : null;
 
   const persistGroup = useCallback((nextGroup: Group, session?: Session | null) => {
-    setState((current) => ({
-      ...current,
-      session: session === undefined ? current.session : session,
-      groups: { ...current.groups, [nextGroup.code]: nextGroup },
-    }));
+    setState((current) => {
+      const nextSession = session === undefined ? current.session : session;
+      const memberships = { ...current.memberships };
+      if (nextSession) {
+        memberships[nextSession.groupCode] = nextSession.memberId;
+      }
+      return {
+        ...current,
+        session: nextSession,
+        memberships,
+        groups: { ...current.groups, [nextGroup.code]: nextGroup },
+      };
+    });
   }, []);
 
   const refreshGroup = useCallback(
@@ -191,8 +206,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch {
       // Keep the seeded local demo family.
     }
-    persistGroup(demo, { groupCode: DEMO_GROUP_CODE, memberId: "demo-priya" });
-  }, [persistGroup, state.demoOffsetMs, state.groups]);
+    persistGroup(demo, {
+      groupCode: DEMO_GROUP_CODE,
+      memberId: state.memberships[DEMO_GROUP_CODE] ?? "demo-priya",
+    });
+  }, [persistGroup, state.demoOffsetMs, state.groups, state.memberships]);
 
   const createFamily = useCallback(
     async (input: { groupName: string; memberName: string; avatar: string }) => {
@@ -207,11 +225,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
           groupCode: created.group.code,
           memberId: created.memberId,
         });
+        setCreatedGroup(created.group);
+        return created.group;
       } catch {
         const founder = createMember(input.memberName, input.avatar);
         const code = generateInviteCode(Object.keys(state.groups));
         const localGroup = createGroup(input.groupName, code, founder);
         persistGroup(localGroup, { groupCode: code, memberId: founder.id });
+        try {
+          await syncGroupRequest(localGroup);
+        } catch {
+          // Local create still works for this device.
+        }
+        setCreatedGroup(localGroup);
+        return localGroup;
       }
     },
     [persistGroup, state.groups],
@@ -231,13 +258,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
           groupCode: joined.group.code,
           memberId: joined.memberId,
         });
+        setCreatedGroup(null);
+        return true;
       } catch (caught) {
         const local = state.groups[code] ?? (code === DEMO_GROUP_CODE
           ? createDemoGroup(dayId)
           : undefined);
         if (!local) {
           setError(caught instanceof Error ? caught.message : "Could not join that group");
-          return;
+          return false;
+        }
+        const existingId = state.memberships[code];
+        if (existingId && local.members.some((item) => item.id === existingId)) {
+          persistGroup(local, { groupCode: code, memberId: existingId });
+          setCreatedGroup(null);
+          return true;
         }
         const newMember = createMember(input.memberName, input.avatar);
         const next = { ...local, members: [...local.members, newMember] };
@@ -247,17 +282,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
         } catch {
           // Local join still works for this device.
         }
+        setCreatedGroup(null);
+        return true;
       }
     },
-    [dayId, persistGroup, state.groups],
+    [dayId, persistGroup, state.groups, state.memberships],
+  );
+
+  const switchGroup = useCallback(
+    (code: string) => {
+      const nextGroup = state.groups[code];
+      const memberId = state.memberships[code];
+      if (!nextGroup || !memberId) return;
+      persistGroup(nextGroup, { groupCode: code, memberId });
+      setCreatedGroup(null);
+    },
+    [persistGroup, state.groups, state.memberships],
   );
 
   const switchMember = useCallback((memberId: string) => {
-    setState((current) =>
-      current.session
-        ? { ...current, session: { ...current.session, memberId } }
-        : current,
-    );
+    setState((current) => {
+      if (!current.session) return current;
+      return {
+        ...current,
+        session: { ...current.session, memberId },
+        memberships: {
+          ...current.memberships,
+          [current.session.groupCode]: memberId,
+        },
+      };
+    });
   }, []);
 
   const simulateReset = useCallback(async () => {
@@ -379,12 +433,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     group,
     member,
     celebration,
+    createdGroup,
     error,
     clearError: () => setError(null),
     dismissCelebration: () => setCelebration(null),
+    dismissCreatedGroup: () => setCreatedGroup(null),
     startDemo,
     createFamily,
     joinFamily,
+    switchGroup,
     switchMember,
     simulateReset,
     toggleDemoControls,

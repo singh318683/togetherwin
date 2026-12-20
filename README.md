@@ -12,7 +12,8 @@ The daily slot resets at **9:00 AM IST** (`Asia/Kolkata`). Whoever opens the app
 - Claim **You’re First Today!** and set the challenge with Auto Pick or Manual / custom entry
 - Browse the curated **100-Challenge Explorer** by pillar, effort, and keyword
 - Tap **I Did It!** for points, streaks, badges, and history
-- Create a family group with a 6-character invite code, or join with a name and avatar
+- Start a new group from the top bar or Family screen, share the invite code, or join with a code
+- Switch between Demo Family and any groups you belong to
 - Cheer people on the Today’s Progress Board and compare the Family Leaderboard
 - Open the pre-seeded **Demo Family** (`SUN429`) and use Demo Controls to switch members or simulate the next 9:00 AM IST reset
 

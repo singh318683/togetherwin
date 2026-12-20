@@ -6,6 +6,9 @@ import { Celebration } from "@/components/Celebration";
 import { DemoControls } from "@/components/DemoControls";
 import { ExploreView } from "@/components/ExploreView";
 import { FamilyView } from "@/components/FamilyView";
+import { GroupCreatedBanner } from "@/components/GroupCreatedBanner";
+import { GroupSheet } from "@/components/GroupSheet";
+import { GroupSwitcher } from "@/components/GroupSwitcher";
 import { TodayView } from "@/components/TodayView";
 import { WelcomeScreen } from "@/components/WelcomeScreen";
 import { YouView } from "@/components/YouView";
@@ -26,8 +29,9 @@ function tabFromPath(pathname: string): TabId {
 }
 
 function Shell() {
-  const { ready, state, group, member, toggleDemoControls } = useApp();
+  const { ready, state, group, member, createdGroup, toggleDemoControls } = useApp();
   const [tab, setTab] = useState<TabId>("today");
+  const [sheet, setSheet] = useState<"switch" | "create" | "join" | null>(null);
 
   useEffect(() => {
     const sync = () => setTab(tabFromPath(window.location.pathname));
@@ -49,14 +53,26 @@ function Shell() {
 
   return (
     <div className="app-shell">
-      <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-5 pt-5">
-        <div>
+      <header className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-5 pt-5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
           <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-leaf">
             TogetherWin
           </p>
-          <p className="font-display text-xl text-forest-deep">{group.name}</p>
+          <button
+            className="mt-0.5 flex max-w-full items-center gap-1 text-left"
+            onClick={() => setSheet("switch")}
+          >
+            <span className="font-display text-xl text-forest-deep">{group.name}</span>
+            <span className="text-sm text-muted">▾</span>
+          </button>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            className="btn-primary px-3 py-2 text-xs shadow-sm"
+            onClick={() => setSheet("create")}
+          >
+            + New Group
+          </button>
           <DemoControls />
           <div className="rounded-full bg-white px-3 py-2 text-sm font-extrabold shadow-sm">
             {member.avatar} {member.name} · {member.streak}d
@@ -78,10 +94,16 @@ function Shell() {
       </nav>
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-5 pb-28 md:pb-10">
+        {createdGroup && tab === "today" && <GroupCreatedBanner />}
         {tab === "today" && <TodayView />}
-        {tab === "family" && <FamilyView />}
+        {tab === "family" && (
+          <FamilyView
+            onCreateGroup={() => setSheet("create")}
+            onJoinGroup={() => setSheet("join")}
+          />
+        )}
         {tab === "explore" && <ExploreView />}
-        {tab === "you" && <YouView />}
+        {tab === "you" && <YouView onSwitchGroup={() => setSheet("switch")} />}
       </main>
 
       <nav className="bottom-nav">
@@ -96,6 +118,22 @@ function Shell() {
           </button>
         ))}
       </nav>
+
+      {sheet === "switch" && (
+        <GroupSwitcher
+          onClose={() => setSheet(null)}
+          onCreate={() => setSheet("create")}
+          onJoin={() => setSheet("join")}
+        />
+      )}
+      {sheet === "create" && (
+        <GroupSheet
+          mode="create"
+          onClose={() => setSheet(null)}
+          onCreated={() => go("today", "/")}
+        />
+      )}
+      {sheet === "join" && <GroupSheet mode="join" onClose={() => setSheet(null)} />}
 
       <Celebration />
     </div>

@@ -5,7 +5,13 @@ import { useApp } from "@/components/AppProvider";
 import { alreadyCheered, completionsForDay, rankedMembers } from "@/lib/game";
 import { inviteShareText, whatsappShareUrl } from "@/lib/invite";
 
-export function FamilyView() {
+export function FamilyView({
+  onCreateGroup,
+  onJoinGroup,
+}: {
+  onCreateGroup: () => void;
+  onJoinGroup: () => void;
+}) {
   const { group, member, dayId, cheer } = useApp();
   const [copied, setCopied] = useState(false);
   if (!group || !member) return null;
@@ -27,6 +33,15 @@ export function FamilyView() {
           Family & friends
         </p>
         <h1 className="mt-1 text-3xl text-forest-deep">{group.name}</h1>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <button className="btn-primary" onClick={onCreateGroup}>
+          Start a New Group
+        </button>
+        <button className="btn-ghost" onClick={onJoinGroup}>
+          Join with Code
+        </button>
       </div>
 
       <div className="card p-5">
