@@ -1,4 +1,5 @@
 import { Redis } from "@upstash/redis";
+import { get as blobGet, list as blobList, put as blobPut } from "@vercel/blob";
 import { applyCheer, applyClaim, applyCompletion, mergeGroups } from "@/lib/game";
 import { getChallengeDayId, parseNowIso } from "@/lib/ist";
 import type {
@@ -32,8 +33,45 @@ function redisClient(): Redis | null {
   return new Redis({ url, token });
 }
 
-export function persistenceMode(): "upstash" | "memory" {
-  return redisClient() ? "upstash" : "memory";
+function blobEnabled(): boolean {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+}
+
+export function persistenceMode(): "upstash" | "blob" | "memory" {
+  if (redisClient()) return "upstash";
+  if (blobEnabled()) return "blob";
+  return "memory";
+}
+
+function blobPath(code: string): string {
+  return `groups/${code}.json`;
+}
+
+async function readBlobGroup(code: string): Promise<Group | null> {
+  try {
+    // useCache: false reads straight from origin so another phone never sees a stale copy.
+    const result = await blobGet(blobPath(code), {
+      access: "private",
+      useCache: false,
+    });
+    if (!result || result.statusCode !== 200) return null;
+    const text = await new Response(result.stream).text();
+    return JSON.parse(text) as Group;
+  } catch (error) {
+    if (error instanceof Error && /not.?found/i.test(`${error.name} ${error.message}`)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+async function writeBlobGroup(group: Group): Promise<void> {
+  await blobPut(blobPath(group.code), JSON.stringify(group), {
+    access: "private",
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    contentType: "application/json",
+  });
 }
 
 function groupKey(code: string): string {
@@ -50,6 +88,9 @@ async function readGroup(code: string): Promise<Group | null> {
     const stored = await redis.get<Group>(groupKey(code));
     return stored ?? null;
   }
+  if (blobEnabled()) {
+    return readBlobGroup(code);
+  }
   return memory().groups.get(code) ?? null;
 }
 
@@ -57,6 +98,10 @@ async function writeGroup(group: Group): Promise<void> {
   const redis = redisClient();
   if (redis) {
     await redis.set(groupKey(group.code), group);
+    return;
+  }
+  if (blobEnabled()) {
+    await writeBlobGroup(group);
     return;
   }
   memory().groups.set(group.code, group);
@@ -197,6 +242,19 @@ export async function listKnownCodes(): Promise<string[]> {
   const redis = redisClient();
   if (redis) {
     return [];
+  }
+  if (blobEnabled()) {
+    const codes: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await blobList({ prefix: "groups/", cursor, limit: 1000 });
+      for (const blob of page.blobs) {
+        const match = /^groups\/([A-Z0-9]+)\.json$/.exec(blob.pathname);
+        if (match) codes.push(match[1]);
+      }
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
+    return codes;
   }
   return Array.from(memory().groups.keys());
 }
