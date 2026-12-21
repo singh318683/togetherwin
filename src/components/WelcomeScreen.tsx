@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { JoinGroupForm } from "@/components/JoinGroupForm";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useApp } from "@/components/AppProvider";
 import { AVATARS } from "@/lib/constants";
@@ -8,7 +9,7 @@ import { AVATARS } from "@/lib/constants";
 type Mode = "home" | "create" | "join";
 
 export function WelcomeScreen() {
-  const { createFamily, joinFamily, error, clearError, t } = useApp();
+  const { createFamily, error, clearError, t } = useApp();
   const [mode, setMode] = useState<Mode>("home");
   const [groupName, setGroupName] = useState("");
   const [memberName, setMemberName] = useState("");
@@ -31,13 +32,6 @@ export function WelcomeScreen() {
     event.preventDefault();
     setBusy(true);
     await createFamily({ groupName, memberName, avatar });
-    setBusy(false);
-  }
-
-  async function onJoin(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    await joinFamily({ code, memberName, avatar });
     setBusy(false);
   }
 
@@ -65,11 +59,8 @@ export function WelcomeScreen() {
         </div>
       )}
 
-      {mode !== "home" && (
-        <form
-          className="card mt-8 space-y-4 p-5 fade-up"
-          onSubmit={mode === "create" ? onCreate : onJoin}
-        >
+      {mode === "create" && (
+        <form className="card mt-8 space-y-4 p-5 fade-up" onSubmit={onCreate}>
           <button
             type="button"
             className="text-sm font-bold text-leaf"
@@ -80,34 +71,17 @@ export function WelcomeScreen() {
           >
             {t("back")}
           </button>
-          <h2 className="text-2xl text-forest-deep">
-            {mode === "create" ? t("startNewGroup") : t("joinWithCode")}
-          </h2>
-          {mode === "create" && (
-            <label className="block text-sm font-bold">
-              {t("groupName")}
-              <input
-                className="field mt-1"
-                value={groupName}
-                onChange={(event) => setGroupName(event.target.value)}
-                placeholder={t("groupNamePlaceholder")}
-                required
-              />
-            </label>
-          )}
-          {mode === "join" && (
-            <label className="block text-sm font-bold">
-              {t("inviteCode")}
-              <input
-                className="field mt-1 uppercase tracking-[0.3em]"
-                value={code}
-                onChange={(event) => setCode(event.target.value.toUpperCase())}
-                maxLength={6}
-                placeholder="WIN482"
-                required
-              />
-            </label>
-          )}
+          <h2 className="text-2xl text-forest-deep">{t("startNewGroup")}</h2>
+          <label className="block text-sm font-bold">
+            {t("groupName")}
+            <input
+              className="field mt-1"
+              value={groupName}
+              onChange={(event) => setGroupName(event.target.value)}
+              placeholder={t("groupNamePlaceholder")}
+              required
+            />
+          </label>
           <label className="block text-sm font-bold">
             {t("yourName")}
             <input
@@ -137,9 +111,26 @@ export function WelcomeScreen() {
           </fieldset>
           {error && <p className="text-sm font-bold text-coral-deep">{error}</p>}
           <button className="btn-primary w-full" disabled={busy}>
-            {mode === "create" ? t("startNewGroup") : t("joinGroup")}
+            {t("startNewGroup")}
           </button>
         </form>
+      )}
+
+      {mode === "join" && (
+        <div className="card mt-8 space-y-4 p-5 fade-up">
+          <button
+            type="button"
+            className="text-sm font-bold text-leaf"
+            onClick={() => {
+              clearError();
+              setMode("home");
+            }}
+          >
+            {t("back")}
+          </button>
+          <h2 className="text-2xl text-forest-deep">{t("joinWithCode")}</h2>
+          <JoinGroupForm initialCode={code} />
+        </div>
       )}
     </main>
   );

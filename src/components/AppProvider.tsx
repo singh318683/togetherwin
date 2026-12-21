@@ -17,22 +17,30 @@ import {
   createGroupRequest,
   fetchGroup,
   joinGroupRequest,
+  leaveGroupRequest,
+  reactRequest,
+  removeMemberRequest,
   syncGroupRequest,
+  updateGroupRequest,
 } from "@/lib/api";
 import { EMPTY_STATE, loadLocalState, saveLocalState } from "@/lib/client-store";
 import {
   applyCheer,
   applyClaim,
   applyCompletion,
+  applyGroupSettings,
+  applyLeaveGroup,
+  applyReaction,
+  applyRemoveMember,
   createGroup,
   createMember,
   customChallenge,
   findMember,
   mergeGroups,
 } from "@/lib/game";
+import { groupCountdownMs, groupDayId, normalizeGroup } from "@/lib/group";
 import { saveLocale, t, type UiKey } from "@/lib/i18n";
 import { generateInviteCode, normalizeInviteCode } from "@/lib/invite";
-import { getChallengeDayId, getMsUntilNextDrop } from "@/lib/ist";
 import type {
   AppState,
   Challenge,
@@ -41,6 +49,7 @@ import type {
   Locale,
   Member,
   Pillar,
+  ReactionEmoji,
   Session,
 } from "@/lib/types";
 
@@ -77,12 +86,21 @@ interface AppContextValue {
     memberName: string;
     avatar: string;
   }) => Promise<boolean>;
+  rejoinFamily: (code: string, memberId: string) => Promise<boolean>;
+  lookupGroup: (code: string) => Promise<Group | null>;
   switchGroup: (code: string) => void;
-  leaveGroup: () => void;
+  leaveGroup: () => Promise<void>;
+  updateGroupSettings: (input: {
+    name?: string;
+    timeZone?: string;
+    resetHour?: number;
+  }) => Promise<boolean>;
+  removeMember: (memberId: string) => Promise<boolean>;
   drawAutoChallenge: () => Challenge;
   lockChallenge: (challenge: Challenge, source: ChallengeSource) => Promise<boolean>;
   completeToday: () => Promise<void>;
   cheer: (toMemberId: string) => Promise<void>;
+  react: (toMemberId: string, emoji: ReactionEmoji) => Promise<void>;
   makeCustomChallenge: (input: {
     title: string;
     description: string;
@@ -127,13 +145,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const now = useMemo(() => new Date(clock), [clock]);
-  const dayId = getChallengeDayId(now);
-  const countdownMs = getMsUntilNextDrop(now);
-
   const group = state.session ? state.groups[state.session.groupCode] ?? null : null;
   const member = group && state.session ? findMember(group, state.session.memberId) ?? null : null;
+  const dayId = groupDayId(group, now);
+  const countdownMs = groupCountdownMs(group, now);
 
   const persistGroup = useCallback((nextGroup: Group, session?: Session | null) => {
+    const normalized = normalizeGroup(nextGroup);
     setState((current) => {
       const nextSession = session === undefined ? current.session : session;
       const memberships = { ...current.memberships };
@@ -144,7 +162,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...current,
         session: nextSession,
         memberships,
-        groups: { ...current.groups, [nextGroup.code]: nextGroup },
+        groups: { ...current.groups, [normalized.code]: normalized },
       };
     });
   }, []);
@@ -156,7 +174,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setState((current) => {
         const merged = mergeGroups(current.groups[code], remote);
         if (!merged) return current;
-        return { ...current, groups: { ...current.groups, [code]: merged } };
+        const session = current.session;
+        const memberships = { ...current.memberships };
+        let nextSession = session;
+        if (session?.groupCode === code && !merged.members.some((item) => item.id === session.memberId)) {
+          const fallback = Object.keys(memberships).find(
+            (item) => item !== code && current.groups[item]?.members.some((person) => person.id === memberships[item]),
+          );
+          delete memberships[code];
+          nextSession = fallback
+            ? { groupCode: fallback, memberId: memberships[fallback] }
+            : null;
+        }
+        return {
+          ...current,
+          session: nextSession,
+          memberships,
+          groups: { ...current.groups, [code]: merged },
+        };
       });
     } catch {
       // Local persistence keeps the app usable offline or on a cold serverless instance.
@@ -169,7 +204,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const timer = window.setTimeout(() => {
       void refreshGroup(code);
     }, 0);
-    return () => window.clearTimeout(timer);
+    const poll = window.setInterval(() => {
+      void refreshGroup(code);
+    }, 15000);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearInterval(poll);
+    };
   }, [ready, refreshGroup, state.session]);
 
   const createFamily = useCallback(
@@ -203,6 +244,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [persistGroup, state.groups],
   );
+
+  const lookupGroup = useCallback(async (code: string) => {
+    const normalized = normalizeInviteCode(code);
+    try {
+      const remote = await fetchGroup(normalized);
+      if (remote) return normalizeGroup(remote);
+    } catch {
+      // Fall through to any local copy.
+    }
+    const local = state.groups[normalized];
+    return local ? normalizeGroup(local) : null;
+  }, [state.groups]);
 
   const joinFamily = useCallback(
     async (input: { code: string; memberName: string; avatar: string }) => {
@@ -247,6 +300,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [persistGroup, state.groups, state.memberships],
   );
 
+  const rejoinFamily = useCallback(
+    async (codeInput: string, memberId: string) => {
+      setError(null);
+      const code = normalizeInviteCode(codeInput);
+      try {
+        const joined = await joinGroupRequest({ code, memberId });
+        persistGroup(joined.group, { groupCode: joined.group.code, memberId });
+        setCreatedGroup(null);
+        return true;
+      } catch (caught) {
+        const local = state.groups[code];
+        if (local?.members.some((item) => item.id === memberId)) {
+          persistGroup(local, { groupCode: code, memberId });
+          setCreatedGroup(null);
+          return true;
+        }
+        setError(caught instanceof Error ? caught.message : "Could not reconnect");
+        return false;
+      }
+    },
+    [persistGroup, state.groups],
+  );
+
   const switchGroup = useCallback(
     (code: string) => {
       const nextGroup = state.groups[code];
@@ -271,9 +347,90 @@ export function AppProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = state.locale === "hi" ? "hi" : "en";
   }, [ready, state.locale]);
 
-  const leaveGroup = useCallback(() => {
-    setState((current) => ({ ...current, session: null }));
-  }, []);
+  const leaveGroup = useCallback(async () => {
+    if (!group || !member) {
+      setState((current) => ({ ...current, session: null }));
+      return;
+    }
+    const leavingCode = group.code;
+    try {
+      await leaveGroupRequest({ code: leavingCode, memberId: member.id });
+    } catch {
+      // Still leave on this device.
+    }
+    setState((current) => {
+      const groups = { ...current.groups };
+      const memberships = { ...current.memberships };
+      const local = groups[leavingCode];
+      if (local) {
+        groups[leavingCode] = applyLeaveGroup(local, member.id);
+      }
+      delete memberships[leavingCode];
+      const fallback = Object.keys(memberships).find((code) => groups[code]);
+      return {
+        ...current,
+        groups,
+        memberships,
+        session: fallback
+          ? { groupCode: fallback, memberId: memberships[fallback] }
+          : null,
+      };
+    });
+    setCreatedGroup(null);
+  }, [group, member]);
+
+  const updateGroupSettings = useCallback(
+    async (input: { name?: string; timeZone?: string; resetHour?: number }) => {
+      if (!group || !member) return false;
+      setError(null);
+      const local = applyGroupSettings(group, member.id, input);
+      persistGroup(local);
+      try {
+        const remote = await updateGroupRequest({
+          code: group.code,
+          actorId: member.id,
+          ...input,
+        });
+        persistGroup(mergeGroups(local, remote) ?? remote);
+        return true;
+      } catch (caught) {
+        try {
+          await syncGroupRequest(local);
+          return true;
+        } catch {
+          setError(caught instanceof Error ? caught.message : "Could not save settings");
+          return false;
+        }
+      }
+    },
+    [group, member, persistGroup],
+  );
+
+  const removeMember = useCallback(
+    async (memberId: string) => {
+      if (!group || !member) return false;
+      setError(null);
+      try {
+        const local = applyRemoveMember(group, member.id, memberId);
+        persistGroup(local);
+        try {
+          const remote = await removeMemberRequest({
+            code: group.code,
+            actorId: member.id,
+            memberId,
+          });
+          persistGroup(remote);
+        } catch {
+          await syncGroupRequest(local);
+        }
+        return true;
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : "Could not remove member");
+        return false;
+      }
+    },
+    [group, member, persistGroup],
+  );
 
   const drawAutoChallenge = useCallback(() => {
     return pickAutoChallenge(group?.recentChallengeIds ?? []);
@@ -319,6 +476,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         code: group.code,
         memberId: member.id,
         dayId,
+        nowIso: now.toISOString(),
       });
       persistGroup(mergeGroups(localResult.group, remote.group) ?? remote.group);
     } catch {
@@ -328,7 +486,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Local completion is enough for this device.
       }
     }
-  }, [dayId, group, member, persistGroup]);
+  }, [dayId, group, member, now, persistGroup]);
 
   const cheer = useCallback(
     async (toMemberId: string) => {
@@ -345,6 +503,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
         persistGroup(mergeGroups(localResult.group, remote.group) ?? remote.group);
       } catch {
         // Keep the local cheer.
+      }
+    },
+    [dayId, group, member, persistGroup],
+  );
+
+  const react = useCallback(
+    async (toMemberId: string, emoji: ReactionEmoji) => {
+      if (!group || !member) return;
+      const localResult = applyReaction(group, member.id, toMemberId, dayId, emoji);
+      persistGroup(localResult.group);
+      try {
+        const remote = await reactRequest({
+          code: group.code,
+          fromMemberId: member.id,
+          toMemberId,
+          dayId,
+          emoji,
+        });
+        persistGroup(mergeGroups(localResult.group, remote.group) ?? remote.group);
+      } catch {
+        try {
+          await syncGroupRequest(localResult.group);
+        } catch {
+          // Keep the local reaction.
+        }
       }
     },
     [dayId, group, member, persistGroup],
@@ -379,12 +562,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLocale,
     createFamily,
     joinFamily,
+    rejoinFamily,
+    lookupGroup,
     switchGroup,
     leaveGroup,
+    updateGroupSettings,
+    removeMember,
     drawAutoChallenge,
     lockChallenge,
     completeToday,
     cheer,
+    react,
     makeCustomChallenge,
   };
 

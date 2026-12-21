@@ -1,4 +1,4 @@
-import type { ClaimRequest, Group } from "@/lib/types";
+import type { ClaimRequest, Group, ReactionEmoji } from "@/lib/types";
 
 async function parseJson<T>(response: Response): Promise<T> {
   const data = (await response.json()) as T & { error?: string };
@@ -31,8 +31,9 @@ export async function createGroupRequest(payload: {
 
 export async function joinGroupRequest(payload: {
   code: string;
-  memberName: string;
-  avatar: string;
+  memberName?: string;
+  avatar?: string;
+  memberId?: string;
 }): Promise<{ group: Group; memberId: string }> {
   const response = await fetch("/api/groups/join", {
     method: "POST",
@@ -64,6 +65,7 @@ export async function completeChallengeRequest(payload: {
   code: string;
   memberId: string;
   dayId: string;
+  nowIso?: string;
 }) {
   const response = await fetch("/api/completions", {
     method: "POST",
@@ -87,6 +89,64 @@ export async function cheerRequest(payload: {
     body: JSON.stringify(payload),
   });
   return parseJson<{ group: Group; cheered: boolean }>(response);
+}
+
+export async function reactRequest(payload: {
+  code: string;
+  fromMemberId: string;
+  toMemberId: string;
+  dayId: string;
+  emoji: ReactionEmoji;
+}) {
+  const response = await fetch("/api/reactions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseJson<{ group: Group; active: boolean }>(response);
+}
+
+export async function updateGroupRequest(payload: {
+  code: string;
+  actorId: string;
+  name?: string;
+  timeZone?: string;
+  resetHour?: number;
+}): Promise<Group> {
+  const response = await fetch(`/api/groups/${payload.code}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await parseJson<{ group: Group }>(response);
+  return data.group;
+}
+
+export async function removeMemberRequest(payload: {
+  code: string;
+  actorId: string;
+  memberId: string;
+}): Promise<Group> {
+  const response = await fetch(`/api/groups/${payload.code}/members`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await parseJson<{ group: Group }>(response);
+  return data.group;
+}
+
+export async function leaveGroupRequest(payload: {
+  code: string;
+  memberId: string;
+}): Promise<Group> {
+  const response = await fetch(`/api/groups/${payload.code}/leave`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await parseJson<{ group: Group }>(response);
+  return data.group;
 }
 
 export async function syncGroupRequest(group: Group): Promise<Group> {

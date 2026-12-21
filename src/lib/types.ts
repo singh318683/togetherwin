@@ -8,6 +8,10 @@ export type TabId = "today" | "family" | "explore" | "you";
 
 export type Locale = "en" | "hi";
 
+export const REACTION_EMOJIS = ["👏", "🔥", "💪", "❤️"] as const;
+
+export type ReactionEmoji = (typeof REACTION_EMOJIS)[number];
+
 export interface Challenge {
   id: string;
   title: string;
@@ -17,6 +21,8 @@ export interface Challenge {
   pillar: Pillar;
   effort: Effort;
   points: number;
+  lighterVersion?: string;
+  lighterVersionHi?: string;
 }
 
 export interface Member {
@@ -29,6 +35,7 @@ export interface Member {
   badges: string[];
   cheersSent: number;
   challengesSet: number;
+  graceUsedDayIds?: string[];
 }
 
 export interface DailyChallenge {
@@ -55,6 +62,17 @@ export interface Cheer {
   createdAt: string;
 }
 
+export interface Reaction {
+  id: string;
+  fromMemberId: string;
+  toMemberId: string;
+  dayId: string;
+  emoji: ReactionEmoji;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface HistoryEntry {
   dayId: string;
   challenge: Challenge;
@@ -72,6 +90,11 @@ export interface Group {
   completions: Completion[];
   cheers: Cheer[];
   history: HistoryEntry[];
+  timeZone?: string;
+  resetHour?: number;
+  reactions?: Reaction[];
+  removedMemberIds?: string[];
+  updatedAt?: string;
 }
 
 export interface Session {
@@ -99,4 +122,9 @@ export interface ClaimResult {
   claimed: boolean;
   daily: DailyChallenge;
   group: Group;
+}
+
+export interface GroupCycle {
+  timeZone: string;
+  resetHour: number;
 }

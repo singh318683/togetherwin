@@ -7,6 +7,7 @@ export async function POST(request: Request) {
       code?: string;
       memberId?: string;
       dayId?: string;
+      nowIso?: string;
     };
     const code = normalizeInviteCode(body.code ?? "");
     if (!isValidInviteCode(code) || !body.memberId || !body.dayId) {
@@ -16,6 +17,7 @@ export async function POST(request: Request) {
       code,
       memberId: body.memberId,
       dayId: body.dayId,
+      nowIso: body.nowIso,
     });
     return Response.json(result);
   } catch (error) {
