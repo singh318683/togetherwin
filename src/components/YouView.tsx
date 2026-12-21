@@ -3,13 +3,17 @@
 import { BADGES } from "@/lib/badges";
 import { useApp } from "@/components/AppProvider";
 import { localizedChallenge } from "@/lib/challenge-text";
+import { graceStatus } from "@/lib/game";
+import { groupCycle } from "@/lib/group";
 import { pillarLabel } from "@/lib/i18n";
-import { formatIstDateLabel } from "@/lib/ist";
+import { formatZoneDateLabel } from "@/lib/ist";
 
 export function YouView({ onSwitchGroup }: { onSwitchGroup: () => void }) {
-  const { group, member, locale, t } = useApp();
+  const { group, member, locale, t, dayId } = useApp();
   if (!group || !member) return null;
 
+  const cycle = groupCycle(group);
+  const grace = graceStatus(member, dayId);
   const myHistory = group.history.filter((entry) =>
     entry.completedMemberIds.includes(member.id),
   );
@@ -40,6 +44,13 @@ export function YouView({ onSwitchGroup }: { onSwitchGroup: () => void }) {
             <p className="text-xs font-bold text-muted">{t("badges")}</p>
           </div>
         </div>
+        <p className="mt-4 rounded-2xl bg-cream px-3 py-2 text-sm font-bold text-forest">
+          {grace === "protected"
+            ? t("graceProtected")
+            : grace === "used"
+              ? t("graceUsed")
+              : t("graceAvailable")}
+        </p>
       </div>
 
       <div className="card p-5">
@@ -75,7 +86,7 @@ export function YouView({ onSwitchGroup }: { onSwitchGroup: () => void }) {
               return (
                 <li key={entry.dayId} className="rounded-2xl border border-line p-3">
                   <p className="text-xs font-extrabold uppercase tracking-wider text-coral">
-                    {formatIstDateLabel(entry.dayId)} · {pillarLabel(locale, entry.challenge.pillar)}
+                    {formatZoneDateLabel(entry.dayId, cycle.timeZone, locale === "hi" ? "hi-IN" : "en-IN")} · {pillarLabel(locale, entry.challenge.pillar)}
                   </p>
                   <p className="font-bold text-forest-deep">{text.title}</p>
                   <p className="text-sm text-muted">{t("setBy", { name: entry.setByName })}</p>

@@ -2,11 +2,20 @@
 
 import { useMemo, useState } from "react";
 import { searchChallenges } from "@/data/challenges";
+import { ReactionPills } from "@/components/ReactionPills";
 import { useApp } from "@/components/AppProvider";
 import { localizedChallenge } from "@/lib/challenge-text";
 import { EFFORTS, PILLARS } from "@/lib/constants";
+import { completionsForDay } from "@/lib/game";
+import { groupCycle } from "@/lib/group";
 import { effortLabel, pillarLabel } from "@/lib/i18n";
-import { formatCountdown, formatIstClock } from "@/lib/ist";
+import { inviteLink, whatsappTextUrl } from "@/lib/invite";
+import {
+  formatCountdown,
+  formatResetLabel,
+  formatZoneClock,
+  timeZoneShortLabel,
+} from "@/lib/ist";
 import type { Challenge, Effort, Pillar } from "@/lib/types";
 
 type PickerMode = "choose" | "auto" | "manual" | "custom";
@@ -50,8 +59,13 @@ export function TodayView() {
 
   if (!group || !member) return null;
 
+  const cycle = groupCycle(group);
+  const resetLabel = formatResetLabel(cycle.resetHour, cycle.timeZone, locale === "hi" ? "hi-IN" : "en-IN");
+  const zoneLabel = timeZoneShortLabel(cycle.timeZone, locale);
   const rolledText = rolled ? localizedChallenge(rolled, locale) : null;
   const dailyText = daily ? localizedChallenge(daily.challenge, locale) : null;
+  const doneIds = new Set(completionsForDay(group, dayId).map((item) => item.memberId));
+  const groupLink = inviteLink(group.code);
 
   async function roll(isReroll = false) {
     setMode("auto");
@@ -73,12 +87,33 @@ export function TodayView() {
     setMode("choose");
   }
 
+  const challengeShare = dailyText
+    ? whatsappTextUrl(
+        t("challengeShare", {
+          group: group.name,
+          title: dailyText.title,
+          link: groupLink,
+        }),
+      )
+    : "";
+  const winShare = dailyText
+    ? whatsappTextUrl(
+        t("winShare", {
+          name: member.name,
+          title: dailyText.title,
+          streak: member.streak,
+          group: group.name,
+          link: groupLink,
+        }),
+      )
+    : "";
+
   return (
     <section className="space-y-4 fade-up">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-extrabold uppercase tracking-[0.18em] text-leaf">
-            {t("dailyDrop")}
+            {t("dailyDrop", { time: resetLabel, zone: zoneLabel })}
           </p>
           <h1 className="mt-1 text-3xl text-forest-deep">{t("todaysChallenge")}</h1>
         </div>
@@ -91,7 +126,11 @@ export function TodayView() {
       </div>
 
       <p className="text-sm text-muted">
-        {t("cycleLine", { day: dayId, time: formatIstClock(now) })}
+        {t("cycleLine", {
+          day: dayId,
+          time: formatZoneClock(now, cycle.timeZone, locale === "hi" ? "hi-IN" : "en-IN"),
+          zone: zoneLabel,
+        })}
       </p>
 
       {!daily && mode === "choose" && (
@@ -102,7 +141,7 @@ export function TodayView() {
             </p>
             <h2 className="mt-2 text-3xl">{t("setFamilyChallenge")}</h2>
             <p className="mt-2 text-sm leading-6 text-mint">
-              {t("firstTodayBody", { group: group.name })}
+              {t("firstTodayBody", { group: group.name, time: resetLabel, zone: zoneLabel })}
             </p>
           </div>
           <div className="mt-4 grid gap-3">
@@ -131,10 +170,15 @@ export function TodayView() {
             <p className="mt-2 text-sm leading-6 text-muted">
               {rolledText?.description ?? t("findingChallenge")}
             </p>
-            {rolled && (
-              <p className="mt-3 text-sm font-extrabold text-forest">
-                {effortLabel(locale, rolled.effort)} · +{rolled.points} {t("pts")}
-              </p>
+            {rolled && rolledText && (
+              <>
+                <p className="mt-3 text-sm font-extrabold text-forest">
+                  {effortLabel(locale, rolled.effort)} · +{rolled.points} {t("pts")}
+                </p>
+                <p className="mt-2 text-sm text-muted">
+                  {t("lighterOption", { note: rolledText.lighterVersion })}
+                </p>
+              </>
             )}
           </div>
           <div className="mt-4 grid gap-3">
@@ -308,7 +352,12 @@ export function TodayView() {
           </div>
           <div className="space-y-4 p-5">
             <p className="leading-7 text-muted">{dailyText.description}</p>
-            <p className="text-sm text-muted">{t("followPace")}</p>
+            <p className="rounded-2xl bg-cream px-4 py-3 text-sm text-forest-deep">
+              {t("lighterOption", { note: dailyText.lighterVersion })}
+            </p>
+            <p className="text-sm text-muted">
+              {t("followPace", { time: resetLabel, zone: zoneLabel })}
+            </p>
             {done ? (
               <div className="rounded-2xl bg-mint px-4 py-3 font-extrabold text-forest">
                 {t("didItBoard", { points: daily.challenge.points })}
@@ -318,8 +367,50 @@ export function TodayView() {
                 {t("didIt")}
               </button>
             )}
+            <a className="btn-secondary w-full" href={challengeShare} target="_blank" rel="noreferrer">
+              {t("shareChallengeWhatsapp")}
+            </a>
+            {done && (
+              <a className="btn-coral w-full" href={winShare} target="_blank" rel="noreferrer">
+                {t("shareWinWhatsapp")}
+              </a>
+            )}
           </div>
         </article>
+      )}
+
+      {daily && (
+        <div className="card p-5">
+          <h2 className="text-2xl text-forest-deep">{t("progressBoard")}</h2>
+          <ul className="mt-4 space-y-3">
+            {group.members.map((person) => {
+              const finished = doneIds.has(person.id);
+              return (
+                <li key={person.id} className="rounded-2xl bg-cream px-3 py-3">
+                  <div className="flex items-center gap-3">
+                    <span className="text-2xl">{person.avatar}</span>
+                    <div>
+                      <p className="font-extrabold text-forest-deep">
+                        {person.name}
+                        {person.id === member.id ? t("youSuffix") : ""}
+                      </p>
+                      <p className="text-sm text-muted">
+                        {finished
+                          ? t("donePts", { points: daily.challenge.points })
+                          : t("workingOnIt")}
+                      </p>
+                    </div>
+                  </div>
+                  {finished && (
+                    <div className="mt-2">
+                      <ReactionPills toMemberId={person.id} />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
     </section>
   );

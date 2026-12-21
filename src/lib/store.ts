@@ -1,12 +1,23 @@
 import { Redis } from "@upstash/redis";
 import { get as blobGet, list as blobList, put as blobPut } from "@vercel/blob";
-import { applyCheer, applyClaim, applyCompletion, mergeGroups } from "@/lib/game";
-import { getChallengeDayId, parseNowIso } from "@/lib/ist";
+import {
+  applyCheer,
+  applyClaim,
+  applyCompletion,
+  applyGroupSettings,
+  applyLeaveGroup,
+  applyReaction,
+  applyRemoveMember,
+  mergeGroups,
+} from "@/lib/game";
+import { groupDayId, normalizeGroup } from "@/lib/group";
+import { parseNowIso } from "@/lib/ist";
 import type {
   Challenge,
   ChallengeSource,
   ClaimResult,
   Group,
+  ReactionEmoji,
 } from "@/lib/types";
 
 type MemoryState = {
@@ -84,27 +95,29 @@ function claimKey(code: string, dayId: string): string {
 
 async function readGroup(code: string): Promise<Group | null> {
   const redis = redisClient();
+  let stored: Group | null = null;
   if (redis) {
-    const stored = await redis.get<Group>(groupKey(code));
-    return stored ?? null;
+    stored = (await redis.get<Group>(groupKey(code))) ?? null;
+  } else if (blobEnabled()) {
+    stored = await readBlobGroup(code);
+  } else {
+    stored = memory().groups.get(code) ?? null;
   }
-  if (blobEnabled()) {
-    return readBlobGroup(code);
-  }
-  return memory().groups.get(code) ?? null;
+  return stored ? normalizeGroup(stored) : null;
 }
 
 async function writeGroup(group: Group): Promise<void> {
+  const next = normalizeGroup(group);
   const redis = redisClient();
   if (redis) {
-    await redis.set(groupKey(group.code), group);
+    await redis.set(groupKey(next.code), next);
     return;
   }
   if (blobEnabled()) {
-    await writeBlobGroup(group);
+    await writeBlobGroup(next);
     return;
   }
-  memory().groups.set(group.code, group);
+  memory().groups.set(next.code, next);
 }
 
 export async function getGroup(code: string): Promise<Group | null> {
@@ -113,7 +126,7 @@ export async function getGroup(code: string): Promise<Group | null> {
 
 export async function saveGroup(group: Group): Promise<Group> {
   const current = await readGroup(group.code);
-  const merged = mergeGroups(current ?? undefined, group) ?? group;
+  const merged = mergeGroups(current ?? undefined, normalizeGroup(group)) ?? normalizeGroup(group);
   await writeGroup(merged);
   return merged;
 }
@@ -123,8 +136,9 @@ export async function createStoredGroup(group: Group): Promise<Group> {
   if (existing) {
     throw new Error("Invite code already exists");
   }
-  await writeGroup(group);
-  return group;
+  const next = normalizeGroup(group);
+  await writeGroup(next);
+  return next;
 }
 
 export async function joinStoredGroup(
@@ -135,9 +149,23 @@ export async function joinStoredGroup(
   if (!group) throw new Error("Group not found");
   if (group.members.some((item) => item.id === member.id)) return group;
   if (group.members.length >= 8) throw new Error("This group is full");
-  const next = { ...group, members: [...group.members, member] };
+  const next = normalizeGroup({
+    ...group,
+    members: [...group.members, member],
+    removedMemberIds: (group.removedMemberIds ?? []).filter((id) => id !== member.id),
+    updatedAt: new Date().toISOString(),
+  });
   await writeGroup(next);
   return next;
+}
+
+export async function rejoinStoredGroup(code: string, memberId: string): Promise<Group> {
+  const group = await getGroup(code);
+  if (!group) throw new Error("Group not found");
+  if (!group.members.some((item) => item.id === memberId)) {
+    throw new Error("That member is not in this group");
+  }
+  return group;
 }
 
 export async function claimDailyChallenge(input: {
@@ -149,13 +177,13 @@ export async function claimDailyChallenge(input: {
   nowIso?: string;
 }): Promise<ClaimResult> {
   const now = parseNowIso(input.nowIso);
-  const expectedDay = getChallengeDayId(now);
+  const group = await getGroup(input.code);
+  if (!group) throw new Error("Group not found");
+  const expectedDay = groupDayId(group, now);
   if (input.dayId !== expectedDay) {
     throw new Error("That challenge day is no longer open");
   }
 
-  const group = await getGroup(input.code);
-  if (!group) throw new Error("Group not found");
   const member = group.members.find((item) => item.id === input.memberId);
   if (!member) throw new Error("Member not found");
 
@@ -212,9 +240,14 @@ export async function completeChallenge(input: {
   code: string;
   memberId: string;
   dayId: string;
+  nowIso?: string;
 }): Promise<{ group: Group; alreadyDone: boolean; pointsEarned: number }> {
   const group = await getGroup(input.code);
   if (!group) throw new Error("Group not found");
+  const expectedDay = groupDayId(group, parseNowIso(input.nowIso));
+  if (input.dayId !== expectedDay) {
+    throw new Error("That challenge day is no longer open");
+  }
   const result = applyCompletion(group, input.memberId, input.dayId);
   await writeGroup(result.group);
   return result;
@@ -236,6 +269,67 @@ export async function cheerMember(input: {
   );
   await writeGroup(result.group);
   return result;
+}
+
+export async function reactToMember(input: {
+  code: string;
+  fromMemberId: string;
+  toMemberId: string;
+  dayId: string;
+  emoji: ReactionEmoji;
+}): Promise<{ group: Group; active: boolean }> {
+  const group = await getGroup(input.code);
+  if (!group) throw new Error("Group not found");
+  const result = applyReaction(
+    group,
+    input.fromMemberId,
+    input.toMemberId,
+    input.dayId,
+    input.emoji,
+  );
+  await writeGroup(result.group);
+  return result;
+}
+
+export async function updateStoredGroup(input: {
+  code: string;
+  actorId: string;
+  name?: string;
+  timeZone?: string;
+  resetHour?: number;
+}): Promise<Group> {
+  const group = await getGroup(input.code);
+  if (!group) throw new Error("Group not found");
+  const next = applyGroupSettings(group, input.actorId, {
+    name: input.name,
+    timeZone: input.timeZone,
+    resetHour: input.resetHour,
+  });
+  await writeGroup(next);
+  return next;
+}
+
+export async function removeStoredMember(input: {
+  code: string;
+  actorId: string;
+  memberId: string;
+}): Promise<Group> {
+  const group = await getGroup(input.code);
+  if (!group) throw new Error("Group not found");
+  const next = applyRemoveMember(group, input.actorId, input.memberId);
+  await writeGroup(next);
+  return next;
+}
+
+export async function leaveStoredGroup(input: {
+  code: string;
+  memberId: string;
+}): Promise<Group> {
+  const group = await getGroup(input.code);
+  if (!group) throw new Error("Group not found");
+  const next = applyLeaveGroup(group, input.memberId);
+  await writeGroup(next);
+  return next;
 }
 
 export async function listKnownCodes(): Promise<string[]> {

@@ -8,6 +8,7 @@ import { FamilyView } from "@/components/FamilyView";
 import { GroupCreatedBanner } from "@/components/GroupCreatedBanner";
 import { GroupSheet } from "@/components/GroupSheet";
 import { GroupSwitcher } from "@/components/GroupSwitcher";
+import { InstallBanner } from "@/components/InstallBanner";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { TodayView } from "@/components/TodayView";
 import { WelcomeScreen } from "@/components/WelcomeScreen";
@@ -47,11 +48,17 @@ function Shell() {
   }
 
   if (!ready || !state.session || !group || !member) {
-    return <WelcomeScreen />;
+    return (
+      <>
+        <InstallBanner />
+        <WelcomeScreen />
+      </>
+    );
   }
 
   return (
     <div className="app-shell">
+      <InstallBanner />
       <header className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-5 pt-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-leaf">

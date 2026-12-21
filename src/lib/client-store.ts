@@ -1,4 +1,5 @@
 import { LEGACY_DEMO_GROUP_CODE, STORAGE_KEY } from "@/lib/constants";
+import { normalizeGroup } from "@/lib/group";
 import { loadLocale } from "@/lib/i18n";
 import type { AppState, Group } from "@/lib/types";
 
@@ -34,6 +35,8 @@ export function loadLocalState(): AppState {
         delete groups[code];
         delete memberships[code];
         if (session?.groupCode === code) session = null;
+      } else {
+        groups[code] = normalizeGroup(group);
       }
     }
 

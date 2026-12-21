@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, Noto_Sans_Devanagari, Nunito_Sans } from "next/font/google";
 import { Providers } from "@/components/Providers";
 import { TogetherWinApp } from "@/components/TogetherWinApp";
@@ -23,8 +23,28 @@ const notoDevanagari = Noto_Sans_Devanagari({
 export const metadata: Metadata = {
   title: "TogetherWin — Small daily health wins, together",
   description:
-    "A warm, honor-system daily challenge app for families and friends. One shared healthy habit each day, reset at 9:00 AM IST.",
+    "A warm, honor-system daily challenge app for families and friends. One shared healthy habit each day.",
   applicationName: "TogetherWin",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "TogetherWin",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#184437",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

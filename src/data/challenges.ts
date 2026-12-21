@@ -1,3 +1,4 @@
+import { lighterVersionFor } from "@/lib/challenge-text";
 import type { Challenge, Effort, Pillar } from "@/lib/types";
 
 function challenge(
@@ -118,6 +119,12 @@ export const CHALLENGES: Challenge[] = [
   challenge("rest-24", "Full wind-down: stretch, breathe, read", "Close the day with a short stretch, a few minutes of breath, and a few pages.", "दिन समेटें: स्ट्रेच, साँस, पढ़ाई", "दिन को हल्की स्ट्रेच, कुछ मिनट साँस और कुछ पन्नों से बंद करें।", "rest", "stretch", 55),
   challenge("rest-25", "Keep sleep and wake times steady", "Go to bed and wake within thirty minutes of your intended times.", "सोने और उठने का समय स्थिर रखें", "अपने तय समय से तीस मिनट के अंदर सोएँ और उठें।", "rest", "stretch", 50),
 ];
+
+for (const item of CHALLENGES) {
+  const lighter = lighterVersionFor(item);
+  item.lighterVersion = lighter.en;
+  item.lighterVersionHi = lighter.hi;
+}
 
 export const CHALLENGE_COUNT = CHALLENGES.length;
 

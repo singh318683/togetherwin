@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { ReactionPills } from "@/components/ReactionPills";
 import { useApp } from "@/components/AppProvider";
-import { alreadyCheered, completionsForDay, rankedMembers } from "@/lib/game";
+import { completionsForDay, rankedMembers, weeklySummary } from "@/lib/game";
+import { groupCycle } from "@/lib/group";
 import { inviteShareText, whatsappShareUrl } from "@/lib/invite";
+import { TIME_ZONE_OPTIONS } from "@/lib/ist";
 
 export function FamilyView({
   onCreateGroup,
@@ -12,13 +15,35 @@ export function FamilyView({
   onCreateGroup: () => void;
   onJoinGroup: () => void;
 }) {
-  const { group, member, dayId, cheer, t } = useApp();
+  const {
+    group,
+    member,
+    dayId,
+    locale,
+    t,
+    updateGroupSettings,
+    removeMember,
+    leaveGroup,
+    error,
+  } = useApp();
+  const cycle = groupCycle(group);
   const [copied, setCopied] = useState(false);
+  const [draftName, setDraftName] = useState<string | null>(null);
+  const [draftZone, setDraftZone] = useState<string | null>(null);
+  const [draftHour, setDraftHour] = useState<number | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+
   if (!group || !member) return null;
+
+  const name = draftName ?? group.name;
+  const timeZone = draftZone ?? cycle.timeZone;
+  const resetHour = draftHour ?? cycle.resetHour;
 
   const doneIds = new Set(completionsForDay(group, dayId).map((item) => item.memberId));
   const daily = group.daily[dayId];
   const shareTemplate = t("inviteShare");
+  const week = weeklySummary(group, dayId);
 
   async function copyCode() {
     if (!group) return;
@@ -27,6 +52,19 @@ export function FamilyView({
     );
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
+  }
+
+  async function saveSettings() {
+    setBusy(true);
+    const ok = await updateGroupSettings({ name, timeZone, resetHour });
+    setBusy(false);
+    if (ok) {
+      setDraftName(null);
+      setDraftZone(null);
+      setDraftHour(null);
+      setSaved(true);
+      window.setTimeout(() => setSaved(false), 1600);
+    }
   }
 
   return (
@@ -66,6 +104,30 @@ export function FamilyView({
       </div>
 
       <div className="card p-5">
+        <h2 className="text-2xl text-forest-deep">{t("thisWeek")}</h2>
+        {week.completions === 0 ? (
+          <p className="mt-2 text-sm text-muted">{t("weekQuiet")}</p>
+        ) : (
+          <>
+            <p className="mt-2 text-lg font-extrabold text-forest">
+              {t("weekRate", { rate: week.rate })}
+            </p>
+            {week.top && (
+              <p className="mt-1 text-sm text-muted">
+                {t("showedUpMost", {
+                  name: week.top.name,
+                  daysLabel:
+                    locale === "hi"
+                      ? `${week.topDays} दिन`
+                      : `${week.topDays} ${week.topDays === 1 ? "day" : "days"}`,
+                })}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="card p-5">
         <h2 className="text-2xl text-forest-deep">{t("progressBoard")}</h2>
         <p className="mt-1 text-sm text-muted">
           {daily ? t("setByCheer", { name: daily.setByName }) : t("waitingLock")}
@@ -73,12 +135,8 @@ export function FamilyView({
         <ul className="mt-4 space-y-3">
           {group.members.map((person) => {
             const done = doneIds.has(person.id);
-            const cheered = alreadyCheered(group, member.id, person.id, dayId);
             return (
-              <li
-                key={person.id}
-                className="flex items-center justify-between gap-3 rounded-2xl bg-cream px-3 py-3"
-              >
+              <li key={person.id} className="rounded-2xl bg-cream px-3 py-3">
                 <div className="flex items-center gap-3">
                   <span className="text-2xl">{person.avatar}</span>
                   <div>
@@ -95,14 +153,10 @@ export function FamilyView({
                     </p>
                   </div>
                 </div>
-                {person.id !== member.id && (
-                  <button
-                    className="btn-ghost px-3 py-2 text-sm"
-                    disabled={cheered}
-                    onClick={() => void cheer(person.id)}
-                  >
-                    {cheered ? t("cheered") : t("cheer")}
-                  </button>
+                {done && (
+                  <div className="mt-2">
+                    <ReactionPills toMemberId={person.id} />
+                  </div>
                 )}
               </li>
             );
@@ -129,6 +183,87 @@ export function FamilyView({
             </li>
           ))}
         </ol>
+      </div>
+
+      <div className="card space-y-4 p-5">
+        <h2 className="text-2xl text-forest-deep">{t("groupSettings")}</h2>
+        <label className="block text-sm font-bold">
+          {t("renameGroup")}
+            <input
+            className="field mt-1"
+            value={name}
+            onChange={(event) => setDraftName(event.target.value)}
+          />
+        </label>
+        <label className="block text-sm font-bold">
+          {t("timeZone")}
+          <select
+            className="field mt-1"
+            value={timeZone}
+            onChange={(event) => setDraftZone(event.target.value)}
+          >
+            {TIME_ZONE_OPTIONS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {locale === "hi" ? item.labelHi : item.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-sm font-bold">
+          {t("resetTime")}
+          <select
+            className="field mt-1"
+            value={resetHour}
+            onChange={(event) => setDraftHour(Number(event.target.value))}
+          >
+            {Array.from({ length: 24 }, (_, hour) => (
+              <option key={hour} value={hour}>
+                {String(hour).padStart(2, "0")}:00
+              </option>
+            ))}
+          </select>
+        </label>
+        {error && <p className="text-sm font-bold text-coral-deep">{error}</p>}
+        <button className="btn-primary w-full" disabled={busy} onClick={() => void saveSettings()}>
+          {saved ? t("settingsSaved") : t("saveSettings")}
+        </button>
+
+        <ul className="space-y-2">
+          {group.members.map((person) => (
+            <li
+              key={person.id}
+              className="flex items-center justify-between rounded-2xl bg-cream px-3 py-3"
+            >
+              <span className="font-extrabold">
+                {person.avatar} {person.name}
+                {person.id === member.id ? t("youSuffix") : ""}
+              </span>
+              {person.id !== member.id && group.members.length > 1 && (
+                <button
+                  className="text-sm font-bold text-coral-deep"
+                  onClick={() => {
+                    if (window.confirm(t("removeMemberConfirm", { name: person.name }))) {
+                      void removeMember(person.id);
+                    }
+                  }}
+                >
+                  {t("removeMember")}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+
+        <button
+          className="btn-ghost w-full"
+          onClick={() => {
+            if (window.confirm(t("leaveConfirm", { group: group.name }))) {
+              void leaveGroup();
+            }
+          }}
+        >
+          {t("leaveGroup")}
+        </button>
       </div>
     </section>
   );

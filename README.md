@@ -5,19 +5,22 @@
 
 TogetherWin is a warm, mobile-first web app for families and friends. Each group shares one honor-system healthy challenge per day. There is no calorie diary, photo proof, or food logging — just a shared goal and a single honest tap.
 
-The daily slot resets at **9:00 AM IST** (`Asia/Kolkata`). Whoever opens the app first after the drop can lock the day’s challenge for the whole group.
+Each group defaults to a **9:00 AM IST** (`Asia/Kolkata`) reset, and can choose another hour and time zone in Group Settings. Whoever opens the app first after the drop can lock the day’s challenge for the whole group.
 
 The app is available in **English** and **हिंदी**.
 
 ## What you can do
 
-- See a live countdown to the next 9:00 AM IST drop
+- See a live countdown to the group’s next daily drop
 - Claim **You’re First Today!** / **आज आप सबसे पहले हैं!** and set the challenge with Auto Pick or Manual / custom entry
+- Preview an Auto Pick, then lock it in or use one re-roll
 - Browse the curated **100-Challenge Explorer** by pillar, effort, and keyword in English or Hindi
 - Tap **I Did It!** / **मैंने कर दिखाया!** for points, streaks, badges, and history
-- Start a new group with a 6-character invite code, or join with a name and avatar
-- Cheer people on the Today’s Progress Board and compare the Family Leaderboard
-- Switch between the groups you belong to
+- Share today’s challenge or your win on WhatsApp
+- Start a new group with a 6-character invite code, join as a new member, or reconnect as someone already in the group
+- React with emoji cheers, see a weekly family summary, and keep a 1-day weekly streak grace pass
+- Rename a group, remove a duplicate member, leave a group, or switch between saved groups
+- Install TogetherWin as a home-screen app
 
 ## Local development
 
@@ -57,8 +60,9 @@ UPSTASH_REDIS_REST_TOKEN=
 
 ## Product notes
 
-- Challenge days run from 9:00 AM IST to 9:00 AM IST
+- Challenge days follow each group’s reset hour and time zone, defaulting to 9:00 AM IST
 - Auto Pick avoids recent group repeats and allows one re-roll before lock-in
 - The first successful claim wins; later claims cannot overwrite today’s challenge
 - Points scale as Easy 20–30, Medium 35–45, and Stretch 50–60
-- Invite links use `?join=CODE`
+- Invite links use `/?join=CODE`
+- Existing Blob groups without the new fields keep working with safe defaults

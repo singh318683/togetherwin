@@ -27,8 +27,14 @@ export function generateInviteCode(existing: Iterable<string> = []): string {
 export function inviteLink(code: string, origin?: string): string {
   const base =
     origin ??
-    (typeof window !== "undefined" ? window.location.origin : "https://togetherwin.app");
-  return `${base}/join?join=${normalizeInviteCode(code)}`;
+    (typeof window !== "undefined"
+      ? window.location.origin
+      : "https://togetherwin.vercel.app");
+  return `${base}/?join=${normalizeInviteCode(code)}`;
+}
+
+export function whatsappTextUrl(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
 export function inviteShareText(
